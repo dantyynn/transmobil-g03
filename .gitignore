@@ -1,0 +1,39 @@
+﻿# Environnements Python
+.venv/
+venv/
+env/
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Tests et qualité
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Secrets et variables locales
+.env
+.env.*
+!.env.example
+
+# IDE et système
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Journaux et bases locales
+*.log
+logs/*
+*.db
+*.sqlite
+*.sqlite3
+
+# Artefacts générés
+dist/
+build/
+*.egg-info/
