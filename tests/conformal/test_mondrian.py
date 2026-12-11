@@ -1,6 +1,6 @@
 ﻿import pytest
 
-from transmobil.conformal..mondrian import (
+from transmobil.conformal.mondrian import (
     apply_mondrian_cqr,
     calibrate_mondrian_cqr,
 )
