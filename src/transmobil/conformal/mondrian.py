@@ -7,7 +7,7 @@ use the global CQR correction as an explicit fallback.
 from collections.abc import Hashable, Sequence
 from dataclasses import dataclass
 
-from calibration.cqr import CQRCalibration, apply_cqr, calibrate_cqr
+from transmobil.conformal..cqr import CQRCalibration, apply_cqr, calibrate_cqr
 
 
 @dataclass(frozen=True)

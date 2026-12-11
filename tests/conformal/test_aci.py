@@ -2,7 +2,7 @@ from math import inf, nan
 
 import pytest
 
-from calibration.aci import initialize_aci, update_aci
+from transmobil.conformal..aci import initialize_aci, update_aci
 
 
 def test_initialize_aci_defaults() -> None:

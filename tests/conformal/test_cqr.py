@@ -2,7 +2,7 @@ import math
 
 import pytest
 
-from calibration.cqr import apply_cqr, calibrate_cqr
+from transmobil.conformal..cqr import apply_cqr, calibrate_cqr
 
 
 def test_cqr_scores_and_finite_sample_correction():
