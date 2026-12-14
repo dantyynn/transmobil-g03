@@ -1,4 +1,4 @@
-﻿"""Adaptive Conformal Inference (ACI).
+"""Adaptive Conformal Inference (ACI).
 
 Sequentially adapts the target miscoverage level using observed feedback.
 Only already-issued prediction intervals may be evaluated.
@@ -87,10 +87,7 @@ def update_aci(
 
     error = 1.0 if missed else 0.0
 
-    updated_alpha = (
-        state.current_alpha
-        + state.learning_rate * (state.target_alpha - error)
-    )
+    updated_alpha = state.current_alpha + state.learning_rate * (state.target_alpha - error)
 
     updated_alpha = min(
         state.max_alpha,

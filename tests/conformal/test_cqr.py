@@ -92,15 +92,12 @@ def test_empty_calibration_data_is_rejected():
         calibrate_cqr([], [], [])
 
 
-
 def test_negative_correction_returns_none_for_empty_interval():
     y_true = [10.0, 12.0, 14.0, 16.0, 18.0]
     q_lower = [9.0, 11.0, 13.0, 15.0, 17.0]
     q_upper = [11.0, 13.0, 15.0, 17.0, 19.0]
 
-    calibration = calibrate_cqr(
-        y_true, q_lower, q_upper, alpha=0.2
-    )
+    calibration = calibrate_cqr(y_true, q_lower, q_upper, alpha=0.2)
 
     assert calibration.correction == -1.0
     assert apply_cqr([100.0], [100.5], calibration) == [None]

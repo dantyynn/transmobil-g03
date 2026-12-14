@@ -1,4 +1,4 @@
-﻿"""Conformalized Quantile Regression (CQR).
+"""Conformalized Quantile Regression (CQR).
 
 The module is independent of the model provider and accepts predictions
 as ordinary Python sequences.
@@ -67,11 +67,7 @@ def calibrate_cqr(
     n_samples = len(ordered_scores)
     rank = ceil((n_samples + 1) * (1.0 - alpha))
 
-    correction = (
-        ordered_scores[rank - 1]
-        if rank <= n_samples
-        else inf
-    )
+    correction = ordered_scores[rank - 1] if rank <= n_samples else inf
 
     return CQRCalibration(
         alpha=alpha,

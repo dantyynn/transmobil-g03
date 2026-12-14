@@ -1,4 +1,4 @@
-﻿import pytest
+import pytest
 
 from transmobil.conformal.mondrian import (
     apply_mondrian_cqr,
@@ -47,9 +47,7 @@ def test_unknown_group_uses_global_fallback() -> None:
         y_true, q_lower, q_upper, groups, alpha=0.2, min_group_size=2
     )
 
-    intervals = apply_mondrian_cqr(
-        [100.0], [110.0], ["unknown"], calibration
-    )
+    intervals = apply_mondrian_cqr([100.0], [110.0], ["unknown"], calibration)
 
     expected = (
         100.0 - calibration.global_calibration.correction,
@@ -84,9 +82,7 @@ def test_empty_groups_are_rejected() -> None:
     with pytest.raises(ValueError, match="vide"):
         calibrate_mondrian_cqr([], [], [], [], min_group_size=1)
 
-    calibration = calibrate_mondrian_cqr(
-        [10.0], [9.0], [11.0], ["bus"], min_group_size=1
-    )
+    calibration = calibrate_mondrian_cqr([10.0], [9.0], [11.0], ["bus"], min_group_size=1)
 
     with pytest.raises(ValueError, match="vide"):
         apply_mondrian_cqr([], [], [], calibration)
@@ -94,13 +90,9 @@ def test_empty_groups_are_rejected() -> None:
 
 def test_inconsistent_lengths_are_rejected() -> None:
     with pytest.raises(ValueError, match="longueur"):
-        calibrate_mondrian_cqr(
-            [10.0, 12.0], [9.0], [11.0, 13.0], ["bus", "bus"]
-        )
+        calibrate_mondrian_cqr([10.0, 12.0], [9.0], [11.0, 13.0], ["bus", "bus"])
 
-    calibration = calibrate_mondrian_cqr(
-        [10.0], [9.0], [11.0], ["bus"], min_group_size=1
-    )
+    calibration = calibrate_mondrian_cqr([10.0], [9.0], [11.0], ["bus"], min_group_size=1)
 
     with pytest.raises(ValueError, match="longueur"):
         apply_mondrian_cqr([9.0, 10.0], [11.0], ["bus"], calibration)
@@ -109,26 +101,19 @@ def test_inconsistent_lengths_are_rejected() -> None:
 @pytest.mark.parametrize("min_group_size", [0, -1, 1.5, True])
 def test_invalid_min_group_size_is_rejected(min_group_size: object) -> None:
     with pytest.raises(ValueError):
-        calibrate_mondrian_cqr(
-            [10.0], [9.0], [11.0], ["bus"], min_group_size=min_group_size
-        )
+        calibrate_mondrian_cqr([10.0], [9.0], [11.0], ["bus"], min_group_size=min_group_size)
 
 
 def test_unhashable_group_is_rejected_during_calibration() -> None:
     with pytest.raises(ValueError, match="hashable"):
-        calibrate_mondrian_cqr(
-            [10.0], [9.0], [11.0], [["bus"]], min_group_size=1
-        )
+        calibrate_mondrian_cqr([10.0], [9.0], [11.0], [["bus"]], min_group_size=1)
 
 
 def test_unhashable_group_is_rejected_during_application() -> None:
-    calibration = calibrate_mondrian_cqr(
-        [10.0], [9.0], [11.0], ["bus"], min_group_size=1
-    )
+    calibration = calibrate_mondrian_cqr([10.0], [9.0], [11.0], ["bus"], min_group_size=1)
 
     with pytest.raises(ValueError, match="hashable"):
         apply_mondrian_cqr([9.0], [11.0], [["bus"]], calibration)
-
 
 
 def test_negative_group_correction_returns_none_for_empty_interval() -> None:
@@ -148,8 +133,6 @@ def test_negative_group_correction_returns_none_for_empty_interval() -> None:
 
     assert calibration.group_calibrations["bus"].correction == -1.0
 
-    intervals = apply_mondrian_cqr(
-        [100.0], [100.5], ["bus"], calibration
-    )
+    intervals = apply_mondrian_cqr([100.0], [100.5], ["bus"], calibration)
 
     assert intervals == [None]

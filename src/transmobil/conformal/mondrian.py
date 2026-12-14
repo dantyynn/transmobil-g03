@@ -52,9 +52,7 @@ def calibrate_mondrian_cqr(
             raise ValueError("Chaque étiquette de groupe doit être hashable.") from exc
 
     group_calibrations: dict[Hashable, CQRCalibration] = {}
-    group_counts = {
-        group: len(indices) for group, indices in indices_by_group.items()
-    }
+    group_counts = {group: len(indices) for group, indices in indices_by_group.items()}
     fallback_groups: list[Hashable] = []
 
     for group, indices in indices_by_group.items():
@@ -98,9 +96,7 @@ def apply_mondrian_cqr(
                 group, calibration.global_calibration
             )
         except TypeError as exc:
-            raise ValueError(
-                "Chaque etiquette de groupe doit etre hashable."
-            ) from exc
+            raise ValueError("Chaque etiquette de groupe doit etre hashable.") from exc
         interval = apply_cqr([lower], [upper], selected_calibration)[0]
         intervals.append(interval)
 
