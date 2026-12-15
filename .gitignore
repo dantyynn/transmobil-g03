@@ -37,3 +37,6 @@ logs/*
 dist/
 build/
 *.egg-info/
+
+# Donnees brutes du projet (non versionnees)
+data/raw/
