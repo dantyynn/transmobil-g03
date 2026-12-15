@@ -1,4 +1,4 @@
-﻿# Environnements Python
+# Environnements Python
 .venv/
 venv/
 env/
@@ -40,3 +40,8 @@ build/
 
 # Donnees brutes du projet (non versionnees)
 data/raw/
+
+# Artefacts du pipeline (régénérés par make simulate / train / replay)
+models/
+data/sim/
+docs/replay_trips.csv
