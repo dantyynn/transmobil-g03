@@ -1,0 +1,15 @@
+{
+  "params": {
+    "num_leaves": 16,
+    "learning_rate": 0.04546462979000615,
+    "min_child_samples": 210,
+    "feature_fraction": 0.6521912576220398,
+    "bagging_fraction": 0.7339570281870109,
+    "lambda_l2": 0.015333369467567285
+  },
+  "rounds": {
+    "0.05": 367,
+    "0.5": 491,
+    "0.95": 385
+  }
+}
