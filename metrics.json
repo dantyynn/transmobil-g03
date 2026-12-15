@@ -1,0 +1,74 @@
+{
+  "team": [
+    "Danty Thiane NDOUR",
+    "Mouhamadou Gueram DIAGNE"
+  ],
+  "alpha": 0.1,
+  "quantile_models": {
+    "quantreg": {
+      "pinball_mean": 2.1862,
+      "crossing_rate_before": 0.0,
+      "crossing_rate_after": 0.0
+    },
+    "lgbm": {
+      "pinball_mean": 2.1958,
+      "crossing_rate_before": 0.0304,
+      "crossing_rate_after": 0.0
+    },
+    "third": {
+      "name": "qrf",
+      "pinball_mean": 2.2629,
+      "crossing_rate_before": 0.0,
+      "crossing_rate_after": 0.0
+    }
+  },
+  "intervals": {
+    "naive": {
+      "coverage": 0.9359,
+      "mean_width": 79.6176,
+      "winkler": 120.2884
+    },
+    "split": {
+      "coverage": 0.8991,
+      "mean_width": 30.2445,
+      "winkler": 68.9966
+    },
+    "cqr": {
+      "coverage": 0.8955,
+      "mean_width": 28.1053,
+      "winkler": 47.2917
+    },
+    "mondrian": {
+      "coverage": 0.897,
+      "mean_width": 28.2448,
+      "winkler": 47.2378,
+      "worst_segment_coverage": 0.8768
+    },
+    "aci": {
+      "coverage": 0.8999,
+      "mean_width": 27.1224,
+      "gamma": 0.01,
+      "rolling_7d_min_coverage": 0.8988
+    }
+  },
+  "agent": {
+    "providers": [
+      "api_model",
+      "ollama_model"
+    ],
+    "tool_selection_accuracy": {
+      "api_model": 0.0,
+      "ollama_model": 0.0
+    },
+    "argument_accuracy": {
+      "api_model": 0.0,
+      "ollama_model": 0.0
+    },
+    "hallucinated_numbers": 0,
+    "traps_handled": 0
+  },
+  "tests": {
+    "passed": 107,
+    "total": 107
+  }
+}
