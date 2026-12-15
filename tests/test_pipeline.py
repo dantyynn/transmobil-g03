@@ -86,3 +86,12 @@ def test_choose_gamma_falls_back_to_best_rolling_coverage():
         0.02: {"rolling_7d_min_coverage": 0.85, "winkler": 40.0},
     }
     assert choose_gamma(res) == 0.02
+
+
+def test_choose_gamma_prefers_rolling_coverage_when_winkler_is_tied():
+    res = {
+        0.001: {"rolling_7d_min_coverage": 0.893, "winkler": 46.21},
+        0.01: {"rolling_7d_min_coverage": 0.899, "winkler": 46.40},
+        0.05: {"rolling_7d_min_coverage": 0.900, "winkler": 47.70},  # > 1 % plus large
+    }
+    assert choose_gamma(res) == 0.01
