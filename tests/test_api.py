@@ -145,3 +145,14 @@ def test_stops_and_coverage_series_by_group(client):
         c = client.get("/coverage", params={"by": by, "min_count": 1, "window_days": 1}).json()
         assert c["by"] == by and isinstance(c["series"], dict)
     assert client.get("/coverage", params={"by": "ligne"}).status_code == 422
+
+
+def test_replay_feeds_api_and_tracks_static_interval(client):
+    from transmobil.replay import replay
+
+    stream = nine_months()
+    stream = stream[stream["departure_ts"].dt.month == 9].head(60)
+    res, daily, skipped = replay(stream, client, qhat_static=0.0, per_day=5)
+    assert len(res) > 0 and skipped == 0
+    assert {"aci_lower", "aci_upper", "static_lower", "static_upper", "alpha_t"} <= set(res.columns)
+    assert len(daily) == stream["departure_ts"].dt.normalize().nunique()
