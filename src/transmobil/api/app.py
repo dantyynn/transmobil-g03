@@ -1,0 +1,349 @@
+"""API FastAPI (EF4.1) : /predict, /routes, /feedback, /coverage, /chat, /health.
+
+Lancement :  uvicorn transmobil.api.app:create_app --factory --port 8000
+Variables d'environnement : TRANSMOBIL_MODELS_DIR (models), TRANSMOBIL_DATA_DIR (data/raw),
+TRANSMOBIL_DB (data/transmobil.db).
+
+L'agent LLM n'accède aux modèles qu'à travers cette API.
+"""
+
+from __future__ import annotations
+
+import os
+import uuid
+from datetime import datetime
+from pathlib import Path
+from typing import Literal
+
+import pandas as pd
+from fastapi import FastAPI, HTTPException, Query
+from pydantic import BaseModel, Field
+
+from transmobil.data import load_trips
+from transmobil.metrics import rolling_coverage
+from transmobil.quantile.explain import Explainer
+
+from .db import Database
+from .network import Network
+from .predictor import Predictor
+
+Weather = Literal["sec", "pluie_legere", "forte_pluie"]
+Event = Literal["aucun", "marche", "match", "fete_religieuse"]
+ALERT_THRESHOLD = 0.85
+
+
+# ---------------------------------------------------------------------------------------------
+# Schémas d'entrée / sortie (validés par Pydantic)
+# ---------------------------------------------------------------------------------------------
+class TripQuery(BaseModel):
+    origin_stop: str = Field(..., pattern=r"^S\d{3}$", examples=["S080"])
+    dest_stop: str = Field(..., pattern=r"^S\d{3}$", examples=["S001"])
+    departure_ts: datetime = Field(..., examples=["2025-09-15T07:30:00"])
+    confidence: float = Field(0.90, ge=0.50, le=0.99)
+    weather: Weather | None = None
+    event: Event | None = None
+    traffic_index: float | None = Field(None, ge=0.0, le=1.0)
+
+
+class PredictRequest(TripQuery):
+    line_id: str | None = Field(None, pattern=r"^L\d{2}$")
+
+
+class Prediction(BaseModel):
+    prediction_id: str
+    origin_stop: str
+    origin_name: str
+    dest_stop: str
+    dest_name: str
+    line_id: str
+    mode: str
+    n_stops: int
+    distance_km: float
+    departure_ts: datetime
+    weather: str
+    event: str
+    confidence: float
+    q05: float
+    q50: float
+    q95: float
+    lower: float
+    upper: float
+    method: str
+
+
+class FeedbackRequest(BaseModel):
+    prediction_id: str = Field(..., min_length=8, max_length=64)
+    actual_duration_min: float = Field(..., gt=0, le=600)
+
+
+class FeedbackResponse(BaseModel):
+    prediction_id: str
+    covered: bool
+    alpha_t: float
+    message: str
+
+
+class ChatRequest(BaseModel):
+    message: str = Field(..., min_length=1, max_length=2000)
+    session_id: str | None = None
+
+
+# ---------------------------------------------------------------------------------------------
+# Application
+# ---------------------------------------------------------------------------------------------
+def create_app(
+    models_dir: Path | None = None,
+    data_dir: Path | None = None,
+    db_path: Path | str | None = None,
+    trips: pd.DataFrame | None = None,
+) -> FastAPI:
+    models_dir = Path(models_dir or os.getenv("TRANSMOBIL_MODELS_DIR", "models"))
+    data_dir = Path(data_dir or os.getenv("TRANSMOBIL_DATA_DIR", "data/raw"))
+    db_path = db_path or os.getenv("TRANSMOBIL_DB", "data/transmobil.db")
+
+    if trips is None:
+        try:
+            trips = load_trips(data_dir)
+        except (FileNotFoundError, OSError):
+            trips = None  # distances : repli sur la longueur moyenne des inter-arrêts
+    network = Network(data_dir, trips)
+    db = Database(db_path)
+    state = db.aci_state()
+    predictor = Predictor(models_dir, network, alpha_t=state["alpha_t"] if state else None)
+
+    app = FastAPI(title="TransMobil SA — durées de trajet à 90 %", version="1.0")
+    app.state.db, app.state.predictor, app.state.network = db, predictor, network
+
+    # Explications SHAP (T21) : modèle principal s'il est explicable, sinon LightGBM.
+    explainer = None
+    if trips is not None:
+        train_part = trips[trips["departure_ts"].dt.month <= 7]
+        background = train_part.sample(min(20000, len(train_part)), random_state=0)
+        for name in (predictor.primary, "lgbm"):
+            try:
+                explainer = Explainer(predictor.models[name], background)
+                break
+            except (TypeError, KeyError):
+                continue
+
+    def check_stops(q: TripQuery):
+        for s in (q.origin_stop, q.dest_stop):
+            if not network.has_stop(s):
+                raise HTTPException(404, f"Arrêt inconnu : {s}")
+        routes = network.routes(q.origin_stop, q.dest_stop)
+        if not routes:
+            raise HTTPException(422, f"Aucune ligne directe entre {q.origin_stop} et {q.dest_stop}")
+        return routes
+
+    def predict_and_store(q: TripQuery, routes) -> list[Prediction]:
+        dep = pd.Timestamp(q.departure_ts).tz_localize(None)
+        rows = pd.concat(
+            [
+                predictor.build_row(
+                    q.origin_stop, q.dest_stop, dep, r, q.weather, q.event, q.traffic_index
+                )
+                for r in routes
+            ],
+            ignore_index=True,
+        )
+        res = predictor.predict_rows(rows, q.confidence)
+        out = []
+        for (_, row), (_, r), route in zip(rows.iterrows(), res.iterrows(), routes, strict=True):
+            rec = {
+                "prediction_id": uuid.uuid4().hex[:12],
+                "origin_stop": q.origin_stop,
+                "dest_stop": q.dest_stop,
+                "line_id": route.line_id,
+                "mode": route.mode,
+                "departure_ts": dep.isoformat(),
+                "weather": row["weather"],
+                "event": row["event"],
+                "traffic_index": q.traffic_index,
+                "confidence": q.confidence,
+                "method": r["method"],
+                "alpha_t": float(r["alpha_t"]),
+                "segment": r["segment"],
+                **{k: round(float(r[k]), 2) for k in ("q05", "q50", "q95", "lower", "upper")},
+            }
+            db.insert_prediction(rec)
+            out.append(
+                Prediction(
+                    **rec,
+                    origin_name=network.stop_name(q.origin_stop),
+                    dest_name=network.stop_name(q.dest_stop),
+                    n_stops=route.n_stops,
+                    distance_km=route.distance_km,
+                )
+            )
+        return out
+
+    @app.get("/health")
+    def health():
+        st = db.aci_state()
+        return {
+            "status": "ok",
+            "primary_model": predictor.primary,
+            "alpha": predictor.alpha,
+            "gamma": predictor.gamma,
+            "alpha_t": predictor.alpha_t,
+            "n_feedback": st["n_updates"] if st else 0,
+        }
+
+    @app.get("/stops")
+    def stops():
+        """Arrêts du réseau (formulaires du tableau de bord, outil resolve_stop)."""
+        return [
+            {"stop_id": sid, "stop_name": r["stop_name"], "commune": r["commune"]}
+            for sid, r in network.stops.iterrows()
+        ]
+
+    @app.post("/predict", response_model=Prediction)
+    def predict(q: PredictRequest):
+        routes = check_stops(q)
+        if q.line_id:
+            routes = [r for r in routes if r.line_id == q.line_id]
+            if not routes:
+                raise HTTPException(422, f"La ligne {q.line_id} ne relie pas ces deux arrêts")
+        return predict_and_store(q, routes[:1])[0]
+
+    @app.post("/routes", response_model=list[Prediction])
+    def routes(q: TripQuery):
+        """Lignes directes classées par borne haute (la promesse la plus sûre d'abord)."""
+        preds = predict_and_store(q, check_stops(q))
+        return sorted(preds, key=lambda p: p.upper)[:3]
+
+    @app.get("/explain/{prediction_id}")
+    def explain(prediction_id: str):
+        """Les 5 facteurs qui pèsent le plus sur la médiane q50 de cette prédiction (SHAP)."""
+        if explainer is None:
+            raise HTTPException(503, "Explications indisponibles (données d'entraînement absentes)")
+        pred = db.get_prediction(prediction_id)
+        if pred is None:
+            raise HTTPException(404, f"Prédiction inconnue : {prediction_id}")
+        route = next(
+            r
+            for r in network.routes(pred["origin_stop"], pred["dest_stop"])
+            if r.line_id == pred["line_id"]
+        )
+        row = predictor.build_row(
+            pred["origin_stop"],
+            pred["dest_stop"],
+            pd.Timestamp(pred["departure_ts"]),
+            route,
+            pred["weather"],
+            pred["event"],
+            pred["traffic_index"],
+        )
+        return {
+            "prediction_id": prediction_id,
+            "q50": pred["q50"],
+            "model": type(explainer.model).__name__,
+            "reference": "effet en % par rapport à un trajet moyen de l'entraînement",
+            "factors": explainer.top_factors(row, 5),
+        }
+
+    @app.post("/feedback", response_model=FeedbackResponse)
+    def feedback(f: FeedbackRequest):
+        pred = db.get_prediction(f.prediction_id)
+        if pred is None:
+            raise HTTPException(404, f"Prédiction inconnue : {f.prediction_id}")
+        if db.has_feedback(f.prediction_id):
+            raise HTTPException(409, "Un retour a déjà été enregistré pour cette prédiction")
+        err, alpha_t = predictor.feedback(f.actual_duration_min, pred["lower"], pred["upper"])
+        db.insert_feedback(f.prediction_id, f.actual_duration_min, 1 - err, alpha_t)
+        return FeedbackResponse(
+            prediction_id=f.prediction_id,
+            covered=not err,
+            alpha_t=alpha_t,
+            message="Merci, retour enregistré : "
+            + ("durée dans l'intervalle annoncé." if not err else "durée hors de l'intervalle."),
+        )
+
+    @app.get("/coverage")
+    def coverage(
+        window_days: int = Query(7, ge=1, le=90),
+        min_count: int = Query(30, ge=1),
+        by: Literal["mode", "peak", "weather", "segment"] = "mode",
+    ):
+        """Couverture observée (retours réels). La fenêtre se termine au dernier départ connu
+        (temps simulé lors du rejeu), pas à l'horloge du serveur."""
+        df = db.feedback_frame()
+        if df.empty:
+            return {
+                "n": 0,
+                "coverage": None,
+                "window_days": window_days,
+                "segments": {},
+                "alerts": [],
+                "daily": [],
+                "by": by,
+                "series": {},
+            }
+        end = df["departure_ts"].max()
+        win = df[df["departure_ts"] > end - pd.Timedelta(days=window_days)]
+        seg = win.groupby("segment")["covered"].agg(["mean", "count"])
+        seg = seg[seg["count"] >= min_count]
+        alerts = [
+            {"segment": s, "coverage": round(float(r["mean"]), 4), "n": int(r["count"])}
+            for s, r in seg.iterrows()
+            if r["mean"] < ALERT_THRESHOLD
+        ]
+        overall_win = float(win["covered"].mean())
+        if overall_win < ALERT_THRESHOLD:
+            alerts.insert(
+                0, {"segment": "global", "coverage": round(overall_win, 4), "n": len(win)}
+            )
+        roll = rolling_coverage(
+            df["actual_duration"], df["lower"], df["upper"], df["departure_ts"], window_days
+        )
+        # couverture glissante par groupe (segment = mode|pointe|météo) pour le tableau de bord
+        parts = df["segment"].str.split("|", expand=True)
+        group = {"mode": parts[0], "peak": parts[1], "weather": parts[2], "segment": df["segment"]}[
+            by
+        ]
+        series = {}
+        for g, sub_df in df.groupby(group):
+            if len(sub_df) < min_count:
+                continue
+            r = rolling_coverage(
+                sub_df["actual_duration"],
+                sub_df["lower"],
+                sub_df["upper"],
+                sub_df["departure_ts"],
+                window_days,
+            )
+            series[str(g)] = [
+                {"day": d.date().isoformat(), "coverage": round(float(v), 4)} for d, v in r.items()
+            ]
+        return {
+            "n": len(df),
+            "coverage": round(float(df["covered"].mean()), 4),
+            "window_days": window_days,
+            "window_coverage": round(overall_win, 4),
+            "window_end": end.isoformat(),
+            "alpha_t": predictor.alpha_t,
+            "segments": {
+                s: {"coverage": round(float(r["mean"]), 4), "n": int(r["count"])}
+                for s, r in seg.iterrows()
+            },
+            "alerts": alerts,
+            "daily": [
+                {"day": d.date().isoformat(), "coverage": round(float(v), 4)}
+                for d, v in roll.items()
+            ],
+            "by": by,
+            "series": series,
+        }
+
+    @app.post("/chat")
+    def chat(req: ChatRequest):
+        """Délègue à l'agent (étudiant B) : transmobil.agent.chat(message, session_id) -> dict."""
+        try:
+            from transmobil.agent import chat as agent_chat
+        except ImportError as exc:
+            raise HTTPException(
+                501, "Agent LLM pas encore branché (transmobil.agent.chat)"
+            ) from exc
+        return agent_chat(req.message, req.session_id)
+
+    return app
