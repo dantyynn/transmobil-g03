@@ -2,6 +2,7 @@
 Usage : PYTHONPATH=src python notebooks/linear_quantile.py [log|brut|les-deux]
 """
 
+import sys
 import time
 
 import numpy as np
@@ -15,7 +16,6 @@ train, calib, valid = temporal_split(load_trips())
 y = valid["duration_min"].to_numpy()
 
 results = {}
-import sys
 
 TARGETS = {"log": [True], "brut": [False], "les-deux": [False, True]}[
     sys.argv[1] if len(sys.argv) > 1 else "log"

@@ -1,4 +1,6 @@
-"""Tests du boosting quantile (T11). Utilisent le moteur de repli scikit-learn si LightGBM est absent."""
+"""Tests du boosting quantile (T11).
+
+Utilisent le moteur de repli scikit-learn si LightGBM est absent."""
 
 import numpy as np
 

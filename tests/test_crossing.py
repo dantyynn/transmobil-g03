@@ -36,7 +36,8 @@ def test_sort_keeps_same_values_per_row():
 
 
 def test_sort_never_increases_pinball():
-    # y = 15 ; modèle q10 = 20 et q90 = 10 (croisés). Avant : 4,5 + 4,5 = 9 ; après tri : 0,5 + 0,5 = 1
+    # y = 15 ; modèle q10 = 20 et q90 = 10 (croisés).
+    # Avant : 4,5 + 4,5 = 9 ; après tri : 0,5 + 0,5 = 1
     P = pd.DataFrame({0.1: [20.0], 0.9: [10.0]})
     S = sort_quantiles(P)
     before = sum(pinball([15], P[t], t) for t in P.columns)
