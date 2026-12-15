@@ -1,0 +1,147 @@
+"""Tests httpx des routes de l'API (T20), sur un petit réseau et de petits modèles factices."""
+
+import pandas as pd
+import pytest
+from fastapi.testclient import TestClient
+
+from test_pipeline import nine_months
+from transmobil.api.app import create_app
+from transmobil.data import temporal_split
+from transmobil.pipeline import ModelConfig, Paths, calibrate, train
+
+LINES = pd.DataFrame(
+    {
+        "line_id": ["L01", "L05", "L13"],
+        "mode": ["brt", "bus", "minibus"],
+        "n_stops": [5, 5, 5],
+        "length_km": [8.0, 9.0, 10.0],
+        "stop_sequence": [
+            "S001 > S002 > S003 > S004 > S005",
+            "S005 > S003 > S001 > S004 > S002",
+            "S002 > S004 > S001 > S005 > S003",
+        ],
+    }
+)
+STOPS = pd.DataFrame(
+    {
+        "stop_id": [f"S00{i}" for i in range(1, 6)],
+        "stop_name": ["Plateau", "Petersen", "Medina", "Parcelles", "Pikine"],
+        "commune": ["Plateau"] * 5,
+        "lat": [14.6] * 5,
+        "lon": [-17.4] * 5,
+    }
+)
+
+
+@pytest.fixture(scope="module")
+def client(tmp_path_factory):
+    tmp = tmp_path_factory.mktemp("api")
+    LINES.to_csv(tmp / "lines.csv", index=False)
+    STOPS.to_csv(tmp / "stops.csv", index=False)
+    trips = nine_months()
+    paths = Paths(
+        data_dir=tmp,
+        models_dir=tmp / "models",
+        lgbm_params=tmp / "absent.json",
+        sim_trips=tmp / "absent.parquet",
+    )
+    split = temporal_split(trips)
+    train(paths, ModelConfig.fast(), split=split)
+    calibrate(paths, split=split)
+    app = create_app(models_dir=tmp / "models", data_dir=tmp, db_path=tmp / "t.db", trips=trips)
+    return TestClient(app)
+
+
+BODY = {"origin_stop": "S001", "dest_stop": "S004", "departure_ts": "2025-09-15T07:30:00"}
+
+
+def test_health(client):
+    r = client.get("/health")
+    assert r.status_code == 200 and r.json()["status"] == "ok"
+
+
+def test_predict_returns_ordered_interval(client):
+    r = client.post("/predict", json=BODY)
+    assert r.status_code == 200, r.text
+    p = r.json()
+    assert 0 <= p["lower"] <= p["q50"] <= p["upper"]
+    assert p["q05"] <= p["q50"] <= p["q95"]
+    assert p["method"] == "cqr+aci" and len(p["prediction_id"]) == 12
+
+
+def test_higher_confidence_gives_wider_interval(client):
+    w = {}
+    for c in (0.80, 0.95):
+        p = client.post("/predict", json={**BODY, "confidence": c, "line_id": "L01"}).json()
+        w[c] = p["upper"] - p["lower"]
+    assert w[0.95] > w[0.80]
+
+
+def test_predict_unknown_stop_is_404(client):
+    assert client.post("/predict", json={**BODY, "origin_stop": "S999"}).status_code == 404
+
+
+def test_predict_invalid_input_is_422(client):
+    assert client.post("/predict", json={**BODY, "confidence": 1.5}).status_code == 422
+    assert client.post("/predict", json={**BODY, "weather": "neige"}).status_code == 422
+    assert client.post("/predict", json={**BODY, "line_id": "L13x"}).status_code == 422
+
+
+def test_routes_sorted_by_upper_bound(client):
+    r = client.post("/routes", json=BODY)
+    assert r.status_code == 200
+    uppers = [p["upper"] for p in r.json()]
+    assert 1 <= len(uppers) <= 3 and uppers == sorted(uppers)
+
+
+def test_feedback_updates_aci_and_rejects_duplicates(client):
+    p = client.post("/predict", json=BODY).json()
+    a0 = client.get("/health").json()["alpha_t"]
+    r = client.post(
+        "/feedback",
+        json={"prediction_id": p["prediction_id"], "actual_duration_min": p["upper"] + 50},
+    )
+    assert r.status_code == 200 and r.json()["covered"] is False
+    assert r.json()["alpha_t"] < a0  # raté -> alpha_t baisse -> on élargit
+    dup = client.post(
+        "/feedback", json={"prediction_id": p["prediction_id"], "actual_duration_min": 10}
+    )
+    assert dup.status_code == 409
+    assert (
+        client.post(
+            "/feedback", json={"prediction_id": "inconnu123", "actual_duration_min": 10}
+        ).status_code
+        == 404
+    )
+
+
+def test_coverage_reports_feedback(client):
+    for _ in range(3):
+        p = client.post("/predict", json=BODY).json()
+        client.post(
+            "/feedback", json={"prediction_id": p["prediction_id"], "actual_duration_min": p["q50"]}
+        )
+    c = client.get("/coverage", params={"min_count": 1}).json()
+    assert c["n"] >= 4 and 0 <= c["coverage"] <= 1
+    assert isinstance(c["alerts"], list)
+
+
+def test_chat_not_plugged_yet_is_501(client):
+    assert client.post("/chat", json={"message": "Bonjour"}).status_code in (200, 501)
+
+
+def test_explain_returns_five_factors(client):
+    p = client.post("/predict", json={**BODY, "weather": "forte_pluie"}).json()
+    r = client.get(f"/explain/{p['prediction_id']}")
+    assert r.status_code == 200, r.text
+    factors = r.json()["factors"]
+    assert len(factors) == 5 and all({"facteur", "effet_pct", "sens"} <= set(f) for f in factors)
+    assert client.get("/explain/inconnu123").status_code == 404
+
+
+def test_stops_and_coverage_series_by_group(client):
+    assert len(client.get("/stops").json()) == 5
+    for by in ("mode", "peak", "weather", "segment"):
+        c = client.get("/coverage", params={"by": by, "min_count": 1, "window_days": 1}).json()
+        assert c["by"] == by and isinstance(c["series"], dict)
+    assert client.get("/coverage", params={"by": "ligne"}).status_code == 422
