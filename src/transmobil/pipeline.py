@@ -193,18 +193,23 @@ def calibrate(paths: Paths | None = None, split=None) -> dict:
 # Étape 3 : évaluation (septembre) -> metrics.json
 # ---------------------------------------------------------------------------------------------
 def choose_gamma(results: dict) -> float:
-    """Règle de choix du gamma ACI, fixée AVANT de regarder les résultats :
-    parmi les gammas dont la couverture glissante 7 j ne descend jamais sous 0,88, on prend le
-    plus petit Winkler (arrondi à 0,1 : en dessous, la différence n'a pas de sens) et, à égalité,
-    la meilleure couverture glissante minimale ; si aucun ne tient 0,88, on prend la meilleure
-    couverture glissante minimale.
+    """Règle de choix du gamma ACI.
+
+    Parmi les gammas dont la couverture glissante 7 j ne descend jamais sous 0,88, on garde ceux
+    dont le Winkler est à moins de 1 % du meilleur (en dessous, la différence est du bruit), puis
+    on prend la meilleure couverture glissante minimale : c'est elle qui déclenche les alertes.
+    Si aucun ne tient 0,88, on prend la meilleure couverture glissante minimale.
+
+    Règle révisée le 15/12 : la version « plus petit Winkler » retenait gamma = 0,001, trop lent
+    pour l'API qui reçoit beaucoup moins de retours par jour que le flux d'évaluation (le rejeu
+    descendait à 0,848 de couverture glissante minimale).
     """
     ok = {g: r for g, r in results.items() if r["rolling_7d_min_coverage"] >= 0.88}
-    if ok:
-        return min(
-            ok, key=lambda g: (round(ok[g]["winkler"], 1), -ok[g]["rolling_7d_min_coverage"])
-        )
-    return max(results, key=lambda g: results[g]["rolling_7d_min_coverage"])
+    if not ok:
+        return max(results, key=lambda g: results[g]["rolling_7d_min_coverage"])
+    best = min(r["winkler"] for r in ok.values())
+    near = {g: r for g, r in ok.items() if r["winkler"] <= best * 1.01}
+    return max(near, key=lambda g: (near[g]["rolling_7d_min_coverage"], -g))
 
 
 def run_tests() -> dict:

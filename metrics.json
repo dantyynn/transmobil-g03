@@ -45,10 +45,10 @@
       "worst_segment_coverage": 0.8768
     },
     "aci": {
-      "coverage": 0.8996,
-      "mean_width": 26.6855,
-      "gamma": 0.001,
-      "rolling_7d_min_coverage": 0.8932
+      "coverage": 0.8999,
+      "mean_width": 27.1224,
+      "gamma": 0.01,
+      "rolling_7d_min_coverage": 0.8988
     }
   },
   "agent": {
@@ -68,7 +68,7 @@
     "traps_handled": 0
   },
   "tests": {
-    "passed": 106,
-    "total": 106
+    "passed": 107,
+    "total": 107
   }
 }
