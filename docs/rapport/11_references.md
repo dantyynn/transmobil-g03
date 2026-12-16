@@ -62,4 +62,5 @@ Le cahier des charges demande de justifier toute bibliothèque absente de sa lis
 | `httpx` | tests de l'API, appels du tableau de bord et du rejeu vers l'API | requis par le client de test de FastAPI |
 | `altair` | graphiques du tableau de bord | dépendance de Streamlit, utilisée par ses graphiques |
 | `matplotlib` | figures du rapport (analyse exploratoire, rejeu) | figures statiques, hors du service |
+| `pypandoc_binary` | assemblage du rapport PDF (`docs/rapport/build_pdf.py`) | outil de documentation, hors service |
 | `pytest`, `pytest-cov`, `ruff`, `mypy` | tests, couverture, style, typage | outils de développement, non livrés dans le service |

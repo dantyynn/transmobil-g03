@@ -56,6 +56,9 @@ demi-page par sprint : fait, pas fait, obstacle, décision). S3 et S4 sont à fi
 - **Obstacles** : l'ACI global compense entre segments ; la ligne L16 est inconnue de l'API.
 - **Décision** : règle de choix de γ révisée après le rejeu (γ = 0,001 trop lent avec huit fois
   moins de retours par jour, chapitre 7).
+- **Décision (16/12, après relecture de B)** : sans ACI possible sur le test, niveau ajusté sur
+  la nouvelle ligne et ses concurrentes ($\alpha_d = 0{,}02$), repli $\alpha = 0{,}07$ ; 0,905 en
+  répétition sur le flux simulé (section 8.4). Il ne reste qu'à lancer le script le 18/12.
 - *À compléter le 18/12 : livraison de `predictions.csv`, état des outils de B.*
 
 ## 9.6 S4 — Intégration et rendu

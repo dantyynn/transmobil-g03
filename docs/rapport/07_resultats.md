@@ -106,6 +106,6 @@ chiffres hallucinés, pièges traités, sur les 40 scénarios.*
 | Couverture validation (CQR) | [0,88 ; 0,93] | 0,896 | ✅ |
 | `worst_segment_coverage` | ≥ 0,85 | 0,877 | ✅ |
 | `rolling_7d_min_coverage` | ≥ 0,85 | 0,899 | ✅ |
-| Couverture du test caché | [0,88 ; 0,93] | publié le 18/12 | ⏳ |
+| Couverture du test caché | [0,88 ; 0,93] | 0,905 en répétition sur le flux simulé ; réel inconnu | ⏳ |
 | Agent : exactitude des outils | ≥ 0,85 | — (B) | ⏳ |
 | Couverture de code | ≥ 70 % | > 80 % | ✅ |
