@@ -20,27 +20,31 @@ SORTIE_PDF = ICI.parent / "rapport.pdf"
 SORTIE_HTML = ICI / "_rapport.html"
 
 CSS = """
-@page { size: A4; margin: 2cm 2cm 2.2cm 2cm; }
-body { font-family: "Segoe UI", Calibri, Arial, sans-serif; font-size: 10.5pt; line-height: 1.45;
-       color: #111; max-width: none; margin: 0; }
-h1 { font-size: 18pt; margin-top: 0; padding-bottom: .2em; border-bottom: 1px solid #999;
-     break-before: page; }
-h1.title { break-before: avoid; border: none; font-size: 24pt; margin-top: 30%;
-           text-align: center; }
-p.subtitle, p.author, p.date { text-align: center; }
-h2 { font-size: 13.5pt; margin-top: 1.2em; break-after: avoid; }
-h3 { font-size: 11.5pt; break-after: avoid; }
-table { border-collapse: collapse; margin: .6em 0; font-size: 9.5pt; break-inside: avoid; }
-th, td { border: 1px solid #bbb; padding: 3px 7px; vertical-align: top; }
+@page { size: A4; margin: 1.8cm 1.9cm 2cm 1.9cm; }
+body { font-family: "Segoe UI", Calibri, Arial, sans-serif; font-size: 10pt; line-height: 1.38;
+       color: #111; max-width: none; margin: 0; padding: 0; }
+header#title-block-header { text-align: center; margin: 3.5cm 0 1.2cm; }
+h1.title { font-size: 22pt; margin: 0 0 .3em; border: none; }
+p.subtitle { font-size: 13pt; margin: 0 0 1.2em; }
+p.author, p.date { margin: .2em 0; }
+nav#TOC { break-after: page; width: 70%; margin: 0 auto; font-size: 10.5pt; }
+nav#TOC ul { list-style: none; padding-left: 0; }
+nav#TOC li { margin: .25em 0; }
+h1 { font-size: 15pt; margin: 1.4em 0 .4em; padding-bottom: .15em; border-bottom: 1px solid #999;
+     break-after: avoid; }
+h2 { font-size: 12pt; margin: 1em 0 .3em; break-after: avoid; }
+h3 { font-size: 10.5pt; margin: .8em 0 .2em; break-after: avoid; }
+p, ul, ol { margin: .35em 0; }
+li { margin: .1em 0; }
+table { border-collapse: collapse; margin: .5em 0; font-size: 9pt; break-inside: avoid; }
+th, td { border: 1px solid #bbb; padding: 2px 6px; vertical-align: top; }
 th { background: #eee; }
-code { font-family: Consolas, monospace; font-size: 9pt; }
-pre { background: #f5f5f5; padding: .5em; font-size: 8.5pt; overflow: hidden; white-space: pre-wrap;
-      break-inside: avoid; }
-img { max-width: 100%; }
-figure { break-inside: avoid; text-align: center; }
-figcaption { font-size: 9pt; font-style: italic; }
-nav#TOC { break-after: page; }
-nav#TOC ul { list-style: none; padding-left: 1.2em; }
+code { font-family: Consolas, monospace; font-size: 8.5pt; }
+pre { background: #f5f5f5; padding: .4em; font-size: 8pt; overflow: hidden; white-space: pre-wrap;
+      break-inside: avoid; margin: .4em 0; }
+img { max-width: 100%; max-height: 11cm; }
+figure { break-inside: avoid; text-align: center; margin: .6em 0; }
+figcaption { font-size: 8.5pt; font-style: italic; }
 """
 
 NAVIGATEURS = [
@@ -83,7 +87,7 @@ def main() -> None:
             "--standalone",
             "--mathml",
             "--toc",
-            "--toc-depth=2",
+            "--toc-depth=1",
             f"--css={css.name}",
             f"--resource-path={ICI}",
             "--metadata=lang:fr",
