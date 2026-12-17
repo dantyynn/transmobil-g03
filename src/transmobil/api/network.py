@@ -37,7 +37,16 @@ class Network:
         # Distance exacte d'un trajet (ligne, origine, destination) déjà observé.
         self.distances: dict = {}
         self.medians = {"driver_experience_y": 5.6, "vehicle_age_y": 9.0}
+        # Indice de trafic médian observé par heure x météo (outil get_conditions).
+        self.traffic: dict = {}
         if trips is not None:
+            t = trips.dropna(subset=["traffic_index"])
+            self.traffic = (
+                t.groupby([t["departure_ts"].dt.hour, "weather"])["traffic_index"]
+                .median()
+                .round(3)
+                .to_dict()
+            )
             self.distances = (
                 trips.groupby(["line_id", "origin_stop", "dest_stop"])["distance_km"]
                 .first()
@@ -65,13 +74,18 @@ class Network:
         return sorted(out, key=lambda r: r.n_stops)
 
     def conditions(self, ts: pd.Timestamp) -> dict:
-        """Météo et événement connus du calendrier ; à défaut (date future) : sec / aucun."""
-        day = pd.Timestamp(ts).normalize()
+        """Météo et événement connus du calendrier ; à défaut (date future) : sec / aucun.
+        Indice de trafic : médiane observée à cette heure sous cette météo (None si inconnue)."""
+        ts = pd.Timestamp(ts)
+        day = ts.normalize()
         if day in self.calendar.index:
             row = self.calendar.loc[day]
-            return {
+            out = {
                 "weather": str(row["weather"]),
                 "event": str(row["event"]),
                 "source": "calendrier",
             }
-        return {"weather": "sec", "event": "aucun", "source": "defaut"}
+        else:
+            out = {"weather": "sec", "event": "aucun", "source": "defaut"}
+        traffic = self.traffic.get((ts.hour, out["weather"]))
+        return {**out, "traffic_index": None if traffic is None else float(traffic)}
