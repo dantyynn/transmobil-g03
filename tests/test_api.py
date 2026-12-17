@@ -1,5 +1,6 @@
 """Tests httpx des routes de l'API (T20), sur un petit réseau et de petits modèles factices."""
 
+import numpy as np
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
@@ -156,3 +157,35 @@ def test_replay_feeds_api_and_tracks_static_interval(client):
     assert len(res) > 0 and skipped == 0
     assert {"aci_lower", "aci_upper", "static_lower", "static_upper", "alpha_t"} <= set(res.columns)
     assert len(daily) == stream["departure_ts"].dt.normalize().nunique()
+
+
+def test_infinite_correction_is_422_not_silently_capped(client, monkeypatch):
+    # 5 scores, alpha 0,10 : rang ceil(6 x 0,9) = 6 > 5 -> correction +inf
+    monkeypatch.setattr(client.app.state.predictor, "sorted_scores", np.arange(5.0))
+    r = client.post("/predict", json={**BODY, "confidence": 0.95})
+    assert r.status_code == 422 and "infini" in r.json()["detail"]
+
+
+def test_empty_interval_is_flagged_and_always_a_miss_for_aci(client, monkeypatch):
+    monkeypatch.setattr(client.app.state.predictor, "sorted_scores", np.full(1000, -1000.0))
+    p = client.post("/predict", json={**BODY, "confidence": 0.95}).json()
+    assert p["empty_interval"] is True and p["lower"] == p["upper"]
+    fb = client.post(
+        "/feedback",
+        json={"prediction_id": p["prediction_id"], "actual_duration_min": p["lower"]},
+    ).json()
+    assert fb["covered"] is False  # la durée tombe sur le point affiché, mais l'intervalle est vide
+
+
+def test_old_database_gets_empty_interval_column(tmp_path):
+    import sqlite3
+
+    from transmobil.api.db import Database
+
+    path = tmp_path / "ancienne.db"
+    with sqlite3.connect(path) as conn:
+        conn.execute("CREATE TABLE predictions (prediction_id TEXT PRIMARY KEY, lower REAL)")
+    Database(path)
+    with sqlite3.connect(path) as conn:
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(predictions)")}
+    assert "empty_interval" in cols

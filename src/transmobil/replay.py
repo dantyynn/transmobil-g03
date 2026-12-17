@@ -74,8 +74,9 @@ def replay(stream: pd.DataFrame, client, qhat_static: float, per_day: int, seed:
                     "departure_ts": t.departure_ts,
                     "line_id": t.line_id,
                     "y": t.duration_min,
-                    "aci_lower": p["lower"],
-                    "aci_upper": p["upper"],
+                    # intervalle vide : NaN, compté comme un échec (jamais le point milieu)
+                    "aci_lower": float("nan") if p.get("empty_interval") else p["lower"],
+                    "aci_upper": float("nan") if p.get("empty_interval") else p["upper"],
                     "static_lower": st_lo,
                     "static_upper": st_hi,
                     "covered_aci": fb["covered"],

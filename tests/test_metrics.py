@@ -1,5 +1,6 @@
 """Tests des métriques sur des cas calculés à la main (T09)."""
 
+import numpy as np
 import pytest
 
 from transmobil.metrics import coverage, coverage_by_segment, mean_width, pinball, winkler
@@ -49,3 +50,22 @@ def test_pinball_median_is_half_absolute_error():
 def test_coverage_by_segment():
     res = coverage_by_segment([5, 5, 50, 5], [0] * 4, [10] * 4, ["a", "a", "b", "b"])
     assert res["a"] == 1.0 and res["b"] == 0.5
+
+
+def test_empty_interval_never_covers_has_zero_width_and_needs_a_centre():
+    from transmobil.metrics import coverage, mean_width, winkler
+
+    y, lo, hi = [5.0, 5.0], [np.nan, 4.0], [np.nan, 6.0]
+    assert coverage(y, lo, hi) == 0.5
+    assert mean_width(lo, hi) == 1.0  # (0 + 2) / 2
+    with pytest.raises(ValueError, match="vide"):
+        winkler(y, lo, hi, 0.10)
+    # vide -> point 5 : largeur 0, y = 5 : pénalité nulle ; second : largeur 2
+    assert winkler(y, lo, hi, 0.10, centre=[5.0, 5.0]) == 1.0
+
+
+def test_metrics_reject_arrays_of_different_lengths():
+    from transmobil.metrics import coverage
+
+    with pytest.raises(ValueError):
+        coverage([1.0, 2.0], [0.0], [3.0, 3.0])

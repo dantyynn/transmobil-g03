@@ -4,6 +4,9 @@
   l'ACI ; chaque retour réel (/feedback) met à jour l'état ACI (`update_aci`).
 - Autre niveau de confiance c : correction CQR recalculée au niveau alpha = 1 - c à partir des
   scores d'août. La garantie de couverture de la CQR vaut pour tout alpha.
+- Conventions conformes (relecture de B) : un intervalle vide reste marqué vide
+  (`empty_interval`) et compte toujours comme un échec pour l'ACI ; une correction infinie
+  (alpha < 1/(n + 1)) n'est pas plafonnée en silence : `CorrectionInfinie` -> erreur 422.
 """
 
 from __future__ import annotations
@@ -23,6 +26,10 @@ from transmobil.quantile import sort_quantiles
 from .network import Network, Route
 
 DEFAULT_GAMMA = 0.005
+
+
+class CorrectionInfinie(ValueError):
+    """Niveau trop exigeant pour le nombre de scores de calibration : intervalle infini."""
 
 
 class Predictor:
@@ -84,10 +91,19 @@ class Predictor:
             q, method = correction_at(self.sorted_scores, self.alpha_t), "cqr+aci"
         else:
             q, method = correction_at(self.sorted_scores, 1 - confidence), "cqr"
-        lower, upper = np.maximum(lo_q - q, 0.0), hi_q + q
+        if not np.isfinite(q):
+            n = len(self.sorted_scores)
+            niveau = 1 - self.alpha_t if method == "cqr+aci" else confidence
+            raise CorrectionInfinie(
+                f"Intervalle infini : niveau {niveau:.4f} trop exigeant pour {n} scores "
+                "de calibration."
+            )
+        empty = lo_q - q > hi_q + q  # correction négative plus grande que la demi-largeur
+        # Affichage seulement : un intervalle vide est montré comme le point milieu, mais il reste
+        # marqué `empty_interval` et compte comme un échec pour l'ACI et la couverture.
         mid = (lo_q + hi_q) / 2
-        empty = lower > upper  # correction négative trop forte : intervalle réduit au milieu
-        lower, upper = np.where(empty, mid, lower), np.where(empty, mid, upper)
+        lower = np.where(empty, mid, np.maximum(lo_q - q, 0.0))
+        upper = np.where(empty, mid, hi_q + q)
         return pd.DataFrame(
             {
                 "q05": P[0.05].to_numpy(),
@@ -95,6 +111,7 @@ class Predictor:
                 "q95": P[0.95].to_numpy(),
                 "lower": lower,
                 "upper": upper,
+                "empty_interval": empty,
                 "method": method,
                 "alpha_t": self.alpha_t,
                 "confidence": confidence,
@@ -103,8 +120,11 @@ class Predictor:
             index=rows.index,
         )
 
-    def feedback(self, actual: float, lower: float, upper: float) -> tuple[int, float]:
-        """Met à jour l'ACI avec un trajet réel. Renvoie (erreur 0/1, nouvel alpha_t)."""
+    def feedback(
+        self, actual: float, lower: float, upper: float, empty: bool = False
+    ) -> tuple[int, float]:
+        """Met à jour l'ACI avec un trajet réel. Renvoie (erreur 0/1, nouvel alpha_t).
+        Un intervalle vide est transmis comme None : toujours un échec."""
         misses = self.aci.n_misses
-        self.aci = update_aci(self.aci, (lower, upper), actual)
+        self.aci = update_aci(self.aci, None if empty else (lower, upper), actual)
         return self.aci.n_misses - misses, self.alpha_t

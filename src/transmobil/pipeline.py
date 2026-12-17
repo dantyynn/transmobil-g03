@@ -119,11 +119,13 @@ def mean_pinball(y, P: pd.DataFrame) -> float:
     return float(np.mean([pinball(y, P[t], t) for t in P.columns]))
 
 
-def interval_metrics(y, lo, hi) -> dict:
+def interval_metrics(y, lo, hi, centre=None) -> dict:
+    """Couverture, largeur, Winkler. `centre` (milieu de l'intervalle du modèle) sert au score
+    de Winkler des intervalles vides éventuels (voir `transmobil.metrics`)."""
     return {
         "coverage": round(coverage(y, lo, hi), 4),
         "mean_width": round(mean_width(lo, hi), 4),
-        "winkler": round(winkler(y, lo, hi, ALPHA), 4),
+        "winkler": round(winkler(y, lo, hi, ALPHA, centre=centre), 4),
     }
 
 
@@ -278,7 +280,10 @@ def evaluate(paths: Paths | None = None, split=None, with_tests: bool = True) ->
         details["models"][name] = {
             "pinball_by_quantile": {str(t): round(pinball(y, P[t], t), 4) for t in P.columns},
             "raw_interval": interval_metrics(y, P[LO_Q], P[HI_Q]),
-            "cqr": {**interval_metrics(y, lo_c, hi_c), "qhat": round(pm["cqr"].correction, 4)},
+            "cqr": {
+                **interval_metrics(y, lo_c, hi_c, (P[LO_Q] + P[HI_Q]) / 2),
+                "qhat": round(pm["cqr"].correction, 4),
+            },
         }
         quantile_models[name] = {
             "pinball_mean": round(mean_pinball(y, P), 4),
@@ -294,8 +299,9 @@ def evaluate(paths: Paths | None = None, split=None, with_tests: bool = True) ->
 
     _, b_lo, b_hi = bundle["baseline"].predict(val)
     intervals = {"naive": interval_metrics(y, b_lo, b_hi)}
-    intervals["split"] = interval_metrics(y, *split_bounds(pm["split"], P[0.5]))
-    intervals["cqr"] = interval_metrics(y, *cqr_bounds(pm["cqr"], lo_q, hi_q))
+    mid_q = (lo_q + hi_q) / 2
+    intervals["split"] = interval_metrics(y, *split_bounds(pm["split"], P[0.5]), P[0.5])
+    intervals["cqr"] = interval_metrics(y, *cqr_bounds(pm["cqr"], lo_q, hi_q), mid_q)
 
     m_lo, m_hi = mondrian_bounds(pm["mondrian"], lo_q, hi_q, labels)
     by_seg = coverage_by_segment(y, m_lo, m_hi, labels)
@@ -303,7 +309,7 @@ def evaluate(paths: Paths | None = None, split=None, with_tests: bool = True) ->
     big = by_seg[counts[by_seg.index] >= MIN_SEGMENT_EVAL]
     worst = float(big.min()) if len(big) else float(by_seg.min())
     intervals["mondrian"] = {
-        **interval_metrics(y, m_lo, m_hi),
+        **interval_metrics(y, m_lo, m_hi, mid_q),
         "worst_segment_coverage": round(worst, 4),
     }
     details["mondrian_segments"] = {
@@ -328,17 +334,18 @@ def evaluate(paths: Paths | None = None, split=None, with_tests: bool = True) ->
             details["aci_stream"] = f"simulateur octobre-décembre avec dérive ({len(sim)} trajets)"
             st_lo, st_hi = cqr_bounds(pm["cqr"], s_lo, s_hi)
             details["cqr_static_on_aci_stream"] = {
-                **interval_metrics(s_y, st_lo, st_hi),
+                **interval_metrics(s_y, st_lo, st_hi, (s_lo + s_hi) / 2),
                 "rolling_7d_min_coverage": round(
                     float(rolling_coverage(s_y, st_lo, st_hi, s_ts).min()), 4
                 ),
             }
     aci_results = {}
     for g in GAMMAS:
-        a_lo, a_hi, alphas = aci_stream(s_y, s_lo, s_hi, pm["cqr"], ALPHA, g)
+        a_lo, a_hi, alphas = aci_stream(s_y, s_lo, s_hi, pm["cqr"], ALPHA, g, timestamps=s_ts)
         r7 = rolling_coverage(s_y, a_lo, a_hi, s_ts)
         aci_results[g] = {
-            **interval_metrics(s_y, a_lo, a_hi),
+            **interval_metrics(s_y, a_lo, a_hi, (s_lo + s_hi) / 2),
+            "n_empty_intervals": int(np.isnan(a_lo).sum()),
             "rolling_7d_min_coverage": round(float(r7.min()), 4),
             "alpha_t_final": round(float(alphas[-1]), 4),
         }
