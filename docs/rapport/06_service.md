@@ -54,6 +54,8 @@ sur septembre sans sa cible : couverture 0,897, largeur 28,2 min, en 4 secondes.
 | `GET /stops` | liste des arrêts | `resolve_stop` |
 | `POST /predict` | intervalle conforme d'un trajet (origine, destination, départ, confiance) | `predict_trip` |
 | `POST /routes` | 1 à 3 lignes directes classées par borne haute | `compare_routes` |
+| `POST /latest_departure` | départ au plus tard pour un risque de retard accepté | `latest_departure` |
+| `GET /conditions` | météo, événement, indice de trafic médian | `get_conditions` |
 | `GET /explain/{id}` | 5 facteurs principaux de $\hat q_{0{,}5}$ | `explain_prediction` |
 | `POST /feedback` | durée réelle → mise à jour de l'ACI | `report_feedback` |
 | `GET /coverage` | couverture observée, glissante, par segment, alertes | |
@@ -73,6 +75,26 @@ inconnus au moment de la question, prennent la médiane d'entraînement.
 **Niveau de confiance.** À 90 % (niveau de calibration), la correction CQR suit le niveau
 $\alpha_t$ de l'ACI. À un autre niveau $c$, la correction est le score d'août de rang
 $\lceil (n+1)\,c \rceil$ : la garantie de la CQR vaut pour tout $\alpha$.
+
+**Conventions conformes.** Si ce rang dépasse $n$, la correction est $+\infty$, comme dans la
+calibration de B : l'API répond alors 422 plutôt que de plafonner l'intervalle en silence (cas
+impossible ici, il faudrait $\alpha < 1/(n+1) \approx 4 \cdot 10^{-5}$). Un intervalle **vide**
+(correction négative plus grande que la demi-largeur) est marqué `empty_interval` : il est affiché
+comme le point milieu, mais compte toujours comme un échec pour l'ACI et la couverture, même si la
+durée réelle tombe sur ce point (les durées sont arrondies au dixième de minute). Ces deux règles
+viennent de la relecture du pont par B.
+
+**Départ au plus tard.** Pour un risque de retard $r$ accepté, la durée retenue est la borne haute
+de l'intervalle conforme au niveau $1 - 2r$ : le risque de la dépasser vaut environ $r$, et au plus
+$2r$ (la garantie porte sur l'intervalle bilatéral). Comme la durée dépend de l'heure de départ,
+inconnue, l'API cherche le point fixe $d = a - \hat u(d)$ ($a$ : arrivée souhaitée, $\hat u$ :
+borne haute) sur chaque ligne directe, et garde le départ le plus tardif.
+
+**Pont vers l'agent.** L'agent de B appelle ses outils à travers une interface `Backend` ; la
+classe `ApiBackend` (A) l'implémente en appelant ces routes. L'agent n'a donc accès à aucun chiffre
+qui ne vienne de l'API ; une erreur HTTP lui est renvoyée comme erreur d'outil, pour qu'il se
+corrige ou interroge l'usager. Le contrat de `latest_departure` ne contient pas d'arrêt de départ :
+le pont prend le dernier arrêt de départ de la conversation, ou demande à l'usager.
 
 **Performances** (CPU portable, 200 requêtes) : `/predict` p50 11 ms, **p95 32 ms** (cible
 < 200 ms) ; `/explain` p95 23 ms (cible < 300 ms).
@@ -103,6 +125,7 @@ CREATE TABLE predictions (
     event TEXT NOT NULL, traffic_index REAL, confidence REAL NOT NULL,
     q05 REAL NOT NULL, q50 REAL NOT NULL, q95 REAL NOT NULL,
     lower REAL NOT NULL, upper REAL NOT NULL,
+    empty_interval INTEGER NOT NULL,  -- intervalle vide : toujours un échec
     method TEXT NOT NULL,      -- 'cqr+aci' à 90 %, 'cqr' à un autre niveau
     alpha_t REAL NOT NULL,     -- niveau ACI au moment de la prédiction
     segment TEXT NOT NULL      -- mode|pointe|météo
@@ -153,6 +176,7 @@ la machine hôte.
 
 - Tests unitaires sur données factices (aucune donnée réelle requise en CI) : métriques calculées
   à la main, anti-fuite, découpage, modèles, croisement, pont conforme, pipeline de bout en bout,
-  toutes les routes de l'API (httpx), simulateur, rejeu. Couverture de code > 80 %.
+  toutes les routes de l'API (httpx), pont vers l'agent, simulateur, rejeu : 147 tests,
+  couverture de code 85 %.
 - CI GitHub Actions (Python 3.12) : `ruff check`, `ruff format --check`, `pytest`.
 - Toute modification passe par une pull request relue par l'autre membre du binôme.
