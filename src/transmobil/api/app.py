@@ -20,12 +20,12 @@ from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from transmobil.data import load_trips
-from transmobil.metrics import rolling_coverage
+from transmobil.metrics import rolling_rate
 from transmobil.quantile.explain import Explainer
 
 from .db import Database
 from .network import Network
-from .predictor import Predictor
+from .predictor import CorrectionInfinie, Predictor
 
 Weather = Literal["sec", "pluie_legere", "forte_pluie"]
 Event = Literal["aucun", "marche", "match", "fete_religieuse"]
@@ -68,6 +68,7 @@ class Prediction(BaseModel):
     q95: float
     lower: float
     upper: float
+    empty_interval: bool = False
     method: str
 
 
@@ -146,7 +147,10 @@ def create_app(
             ],
             ignore_index=True,
         )
-        res = predictor.predict_rows(rows, q.confidence)
+        try:
+            res = predictor.predict_rows(rows, q.confidence)
+        except CorrectionInfinie as exc:
+            raise HTTPException(422, str(exc)) from exc
         out = []
         for (_, row), (_, r), route in zip(rows.iterrows(), res.iterrows(), routes, strict=True):
             rec = {
@@ -163,6 +167,7 @@ def create_app(
                 "method": r["method"],
                 "alpha_t": float(r["alpha_t"]),
                 "segment": r["segment"],
+                "empty_interval": bool(r["empty_interval"]),
                 **{k: round(float(r[k]), 2) for k in ("q05", "q50", "q95", "lower", "upper")},
             }
             db.insert_prediction(rec)
@@ -249,7 +254,9 @@ def create_app(
             raise HTTPException(404, f"Prédiction inconnue : {f.prediction_id}")
         if db.has_feedback(f.prediction_id):
             raise HTTPException(409, "Un retour a déjà été enregistré pour cette prédiction")
-        err, alpha_t = predictor.feedback(f.actual_duration_min, pred["lower"], pred["upper"])
+        err, alpha_t = predictor.feedback(
+            f.actual_duration_min, pred["lower"], pred["upper"], bool(pred["empty_interval"])
+        )
         db.insert_feedback(f.prediction_id, f.actual_duration_min, 1 - err, alpha_t)
         return FeedbackResponse(
             prediction_id=f.prediction_id,
@@ -293,9 +300,8 @@ def create_app(
             alerts.insert(
                 0, {"segment": "global", "coverage": round(overall_win, 4), "n": len(win)}
             )
-        roll = rolling_coverage(
-            df["actual_duration"], df["lower"], df["upper"], df["departure_ts"], window_days
-        )
+        # couverture = colonne `covered` fixée au retour (un intervalle vide n'y couvre jamais)
+        roll = rolling_rate(df["covered"], df["departure_ts"], window_days)
         # couverture glissante par groupe (segment = mode|pointe|météo) pour le tableau de bord
         parts = df["segment"].str.split("|", expand=True)
         group = {"mode": parts[0], "peak": parts[1], "weather": parts[2], "segment": df["segment"]}[
@@ -305,13 +311,7 @@ def create_app(
         for g, sub_df in df.groupby(group):
             if len(sub_df) < min_count:
                 continue
-            r = rolling_coverage(
-                sub_df["actual_duration"],
-                sub_df["lower"],
-                sub_df["upper"],
-                sub_df["departure_ts"],
-                window_days,
-            )
+            r = rolling_rate(sub_df["covered"], sub_df["departure_ts"], window_days)
             series[str(g)] = [
                 {"day": d.date().isoformat(), "coverage": round(float(v), 4)} for d, v in r.items()
             ]

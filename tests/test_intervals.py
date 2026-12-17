@@ -2,6 +2,7 @@
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from transmobil.conformal import calibrate_cqr, calibrate_mondrian_cqr
 from transmobil.data.segments import make_segments, segment_labels
@@ -34,7 +35,7 @@ def test_correction_at_matches_finite_sample_rank():
     scores = np.arange(1.0, 11.0)  # 1..10
     assert correction_at(scores, 0.10) == 10.0  # rang ceil(11 x 0,9) = 10
     assert correction_at(scores, 0.30) == 8.0  # rang ceil(11 x 0,7) = 8
-    assert correction_at(scores, 0.001) == 10.0  # rang 11 > n : plafonné au plus grand score
+    assert correction_at(scores, 0.001) == np.inf  # rang 11 > n : +inf, comme calibrate_cqr
 
 
 def test_aci_widens_after_a_drift():
@@ -81,3 +82,32 @@ def test_rolling_coverage_window():
     lo = np.where(np.arange(10) < 5, 0.0, 2.0)  # couvert les 5 premiers jours seulement
     r = rolling_coverage(y, lo, np.full(10, 3.0), ts, window_days=5)
     assert r.iloc[0] == 1.0 and r.iloc[-1] == 0.0
+
+
+def _cal_tres_large():
+    """Calibration dont tous les scores valent -50 : la correction réduit l'intervalle de 50 min
+    de chaque côté, donc tout intervalle de moins de 100 min devient vide."""
+    return calibrate_cqr([50.0] * 20, [0.0] * 20, [100.0] * 20, alpha=0.1)
+
+
+def test_empty_interval_is_nan_never_the_midpoint():
+    lo, hi = cqr_bounds(_cal_tres_large(), [49.0], [51.0])
+    assert np.isnan(lo[0]) and np.isnan(hi[0])
+    assert coverage([50.0], lo, hi) == 0.0  # 50 = milieu exact : toujours un échec
+
+
+def test_aci_counts_empty_interval_as_a_miss():
+    n = 5
+    y = np.full(n, 50.0)  # chaque durée tombe pile sur le milieu de [49, 51]
+    a_lo, a_hi, alphas = aci_stream(y, np.full(n, 49.0), np.full(n, 51.0), _cal_tres_large())
+    assert np.isnan(a_lo).all() and np.isnan(a_hi).all()
+    assert (np.diff(alphas) < 0).all()  # chaque échec fait baisser alpha_t
+
+
+def test_aci_stream_rejects_unsorted_stream_and_bad_lengths():
+    cal = calibrate_cqr([1.0, 2.0, 3.0], [0.0] * 3, [4.0] * 3, alpha=0.5)
+    ts = pd.to_datetime(["2025-10-02", "2025-10-01"])
+    with pytest.raises(ValueError, match="chronologique"):
+        aci_stream([1.0, 2.0], [0.0, 0.0], [4.0, 4.0], cal, timestamps=ts)
+    with pytest.raises(ValueError, match="Longueurs"):
+        aci_stream([1.0, 2.0], [0.0], [4.0, 4.0], cal)

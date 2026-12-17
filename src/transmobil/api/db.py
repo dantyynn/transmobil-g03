@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS predictions (
     confidence    REAL NOT NULL,
     q05 REAL NOT NULL, q50 REAL NOT NULL, q95 REAL NOT NULL,
     lower REAL NOT NULL, upper REAL NOT NULL,
+    empty_interval INTEGER NOT NULL DEFAULT 0,
     method        TEXT NOT NULL,
     alpha_t       REAL NOT NULL,
     segment       TEXT NOT NULL
@@ -60,6 +61,7 @@ PRED_COLS = [
     "q95",
     "lower",
     "upper",
+    "empty_interval",
     "method",
     "alpha_t",
     "segment",
@@ -75,6 +77,11 @@ class Database:
         self.lock = threading.Lock()
         with self.lock:
             self.conn.executescript(SCHEMA)
+            cols = {r[1] for r in self.conn.execute("PRAGMA table_info(predictions)")}
+            if "empty_interval" not in cols:  # base créée avant la colonne
+                self.conn.execute(
+                    "ALTER TABLE predictions ADD COLUMN empty_interval INTEGER NOT NULL DEFAULT 0"
+                )
 
     def insert_prediction(self, row: dict) -> None:
         sql = (
