@@ -2,7 +2,7 @@
 PY ?= python
 export PYTHONPATH := src
 
-.PHONY: data simulate train calibrate evaluate all predict serve dashboard replay test lint cov
+.PHONY: data simulate train calibrate evaluate all predict serve dashboard replay test lint cov rapport
 data:
 	$(PY) -c "from transmobil.data import load_trips, temporal_split; \
 t=load_trips(); a,b,c=temporal_split(t); print(len(a),len(b),len(c))"
@@ -29,3 +29,5 @@ cov:
 	pytest -q --cov=src/transmobil --cov-report=term-missing
 lint:
 	ruff check src tests
+rapport:
+	$(PY) docs/rapport/build_pdf.py

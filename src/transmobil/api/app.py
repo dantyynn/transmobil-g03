@@ -1,4 +1,5 @@
-"""API FastAPI (EF4.1) : /predict, /routes, /feedback, /coverage, /chat, /health.
+"""API FastAPI (EF4.1) : /predict, /routes, /latest_departure, /conditions, /explain, /feedback,
+/coverage, /chat, /health, /stops.
 
 Lancement :  uvicorn transmobil.api.app:create_app --factory --port 8000
 Variables d'environnement : TRANSMOBIL_MODELS_DIR (models), TRANSMOBIL_DATA_DIR (data/raw),
@@ -40,6 +41,16 @@ class TripQuery(BaseModel):
     dest_stop: str = Field(..., pattern=r"^S\d{3}$", examples=["S001"])
     departure_ts: datetime = Field(..., examples=["2025-09-15T07:30:00"])
     confidence: float = Field(0.90, ge=0.50, le=0.99)
+    weather: Weather | None = None
+    event: Event | None = None
+    traffic_index: float | None = Field(None, ge=0.0, le=1.0)
+
+
+class LatestDepartureRequest(BaseModel):
+    origin_stop: str = Field(..., pattern=r"^S\d{3}$", examples=["S080"])
+    dest_stop: str = Field(..., pattern=r"^S\d{3}$", examples=["S001"])
+    desired_arrival_ts: datetime = Field(..., examples=["2025-09-15T08:30:00"])
+    accepted_risk: float = Field(0.05, ge=0.005, le=0.25)
     weather: Weather | None = None
     event: Event | None = None
     traffic_index: float | None = Field(None, ge=0.0, le=1.0)
@@ -210,6 +221,78 @@ def create_app(
             if not routes:
                 raise HTTPException(422, f"La ligne {q.line_id} ne relie pas ces deux arrêts")
         return predict_and_store(q, routes[:1])[0]
+
+    @app.get("/conditions")
+    def conditions(departure_ts: datetime):
+        """Météo, événement (calendrier) et indice de trafic médian (outil get_conditions)."""
+        dep = pd.Timestamp(departure_ts)
+        if dep.tzinfo is not None:  # Dakar = UTC+0
+            dep = dep.tz_convert("UTC").tz_localize(None)
+        return {"departure_ts": dep.isoformat(), **network.conditions(dep)}
+
+    @app.post("/latest_departure")
+    def latest_departure(q: LatestDepartureRequest):
+        """Départ au plus tard pour arriver à l'heure avec un risque de retard `accepted_risk`
+        (outil latest_departure).
+
+        La durée retenue est la borne haute de l'intervalle conforme au niveau 1 - 2 x risque :
+        le risque de la dépasser est d'environ `accepted_risk` (au plus 2 x `accepted_risk`,
+        garantie de l'intervalle bilatéral). La durée dépend de l'heure de départ, inconnue :
+        point fixe départ = arrivée - borne haute(départ), sur chaque ligne directe ; on garde
+        le départ le plus tardif."""
+        probe = TripQuery(
+            origin_stop=q.origin_stop,
+            dest_stop=q.dest_stop,
+            departure_ts=q.desired_arrival_ts,
+            weather=q.weather,
+            event=q.event,
+            traffic_index=q.traffic_index,
+        )
+        arrival = pd.Timestamp(q.desired_arrival_ts)
+        if arrival.tzinfo is not None:
+            arrival = arrival.tz_convert("UTC").tz_localize(None)
+        confidence = round(1 - 2 * q.accepted_risk, 4)
+        best = None
+        for route in check_stops(probe):
+            dep = arrival - pd.Timedelta(minutes=30)
+            for _ in range(6):
+                row = predictor.build_row(
+                    q.origin_stop, q.dest_stop, dep, route, q.weather, q.event, q.traffic_index
+                )
+                try:
+                    res = predictor.predict_rows(row, confidence).iloc[0]
+                except CorrectionInfinie as exc:
+                    raise HTTPException(422, str(exc)) from exc
+                if res["empty_interval"]:
+                    break
+                new = (arrival - pd.Timedelta(minutes=float(res["upper"]))).floor("s")
+                done = abs((new - dep).total_seconds()) < 30
+                dep = new
+                if done:
+                    break
+            if res["empty_interval"]:
+                continue
+            if best is None or dep > best[0]:
+                best = (dep, route)
+        if best is None:
+            raise HTTPException(422, "Aucun intervalle exploitable pour ce trajet")
+        dep, route = best
+        trip = probe.model_copy(
+            update={"departure_ts": dep.to_pydatetime(), "confidence": confidence}
+        )
+        pred = predict_and_store(trip, [route])[0]
+        latest = min(dep, arrival - pd.Timedelta(minutes=pred.upper))
+        return {
+            "latest_departure_ts": latest.floor("min").isoformat(),
+            "line_id": route.line_id,
+            "mode": route.mode,
+            "predicted_duration_min": pred.upper,
+            "q50": pred.q50,
+            "selected_quantile": round(1 - q.accepted_risk, 4),
+            "confidence_used": confidence,
+            "accepted_risk": q.accepted_risk,
+            "prediction_id": pred.prediction_id,
+        }
 
     @app.post("/routes", response_model=list[Prediction])
     def routes(q: TripQuery):
