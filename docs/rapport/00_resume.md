@@ -21,8 +21,8 @@ meilleur des quatre méthodes. Le pire segment Mondrian d'au moins 100 trajets e
 Sur le flux simulé d'octobre à décembre, une CQR statique tombe à 84,0 % ; la CQR + ACI
 (γ = 0,01) remonte à 90,0 %, avec un minimum glissant sur 7 jours de 89,9 %. Rejoué dans l'API,
 l'ACI tient 90,0 % (minimum glissant 88,9 %) contre 82,2 % sans adaptation.
-Sur le test, sans durées réelles, le niveau est ajusté sur les lignes touchées par la dérive : 90,5 % en répétition sur le flux simulé (la couverture réelle est mesurée par le correcteur). Exactitude des outils de l'agent : ⏳.
+Sur le test caché (76 129 trajets), sans durées réelles ni ligne nouvelle repérable, le niveau est porté à α = 0,07 partout : 88,3 % de couverture attendue si la dérive ressemble à notre simulation, 92,1 % sans dérive (la couverture réelle est mesurée par le correcteur). Exactitude des outils de l'agent : ⏳.
 
 **Limites.** L'écart de couverture entre segments (9,6 points) dépasse l'objectif de 3 points ;
 l'ACI global tient 90 % en moyenne en compensant un BRT sur-couvert par des bus et minibus sous
-90 % ; sur le test caché, l'ajustement du niveau remplace l'ACI mais dépend de notre simulateur (chapitre 8).
+90 % ; sur le test caché, la dérive n'est visible dans aucune variable : le niveau est choisi pour tenir avec ou sans dérive, d'après notre simulateur (chapitre 8).

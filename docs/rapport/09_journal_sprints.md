@@ -63,7 +63,9 @@ demi-page par sprint : fait, pas fait, obstacle, décision). S3 et S4 sont à fi
   intervalle vide toujours un échec, ordre chronologique contrôlé) ; boucle d'agent, registre des
   7 outils et garde-fou anti-chiffres (B, 38 tests) ; routes `/latest_departure` et `/conditions`
   et pont `ApiBackend` entre l'agent et l'API (A). 147 tests, couverture 85 %.
-- *18/12 : `predictions.csv` produit sur `test_cache.csv`.*
+- **Fait (18/12)** : `predictions.csv` produit sur `test_cache.csv` (76 129 trajets). Aucune
+  ligne nouvelle ni dérive visible dans les variables : repli $\alpha = 0{,}07$ partout appliqué
+  (section 8.4).
 
 ## 9.6 S4 — Intégration et rendu
 

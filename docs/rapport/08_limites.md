@@ -28,7 +28,7 @@ un test synthétique où la variance est multipliée par quatre, l'ACI remonte l
 à 0,79 mais ne peut pas atteindre 0,90. La dérive du cahier des charges (×1,5 sur l'écart-type
 de trois lignes) reste dans le domaine où l'ACI suffit.
 
-## 8.4 Test caché sans cible : niveau ajusté sur les lignes touchées
+## 8.4 Test caché sans cible : niveau choisi sans voir la dérive
 
 Sur le test caché, aucune durée réelle n'est disponible : l'ACI ne peut pas s'y adapter, et une
 CQR statique tombe à 0,84 de couverture sur la dérive simulée, hors de la fourchette [0,88 ; 0,93]
@@ -52,10 +52,22 @@ reste dans la fourchette avec ou sans dérive. Répétition générale : le flux
 durées, passé dans le script de prédiction donne 0,905 de couverture et 28,5 min de largeur
 moyenne.
 
-**Limites.** $\alpha_d$ est réglé sur notre simulateur, qui reprend la dérive décrite par le
-cahier des charges ; une dérive réelle plus forte ferait baisser la couverture des lignes
-touchées. Les lignes touchées sont sur-couvertes (0,96) pour compenser des autres lignes un peu
-sous 0,90 : la garantie reste marginale (section 8.1).
+**Ce que le test a montré (18/12).** `test_cache.csv` contient 76 129 trajets d'octobre à
+décembre sur les **15 lignes connues** : aucune ligne nouvelle. La dérive n'est pas non plus
+visible dans les variables : la part de chaque ligne reste à ± 3 % de janvier–septembre ; la
+distance, le nombre d'inter-arrêts, l'indice de trafic, l'ancienneté et l'âge du véhicule ont
+les mêmes moyennes ; aucun tronçon n'est nouveau. Si une dérive a lieu, elle ne touche que la
+durée, inconnue. Le script a donc appliqué le repli : **$\alpha = 0{,}07$ partout**, CQR Mondrian
+calibrée sur août et septembre (49 379 trajets), intervalles de 28,6 min en moyenne. Couverture
+attendue : 0,883 si la dérive ressemble à la nôtre, 0,921 sans dérive. Nous avons écarté
+$\alpha = 0{,}06$ (0,897 avec dérive, mais 0,932 sans, hors de la fourchette à 2 points) : sans
+indice sur la forme de la dérive, seul 0,07 reste dans la fourchette dans les deux cas.
+
+**Limites.** Le niveau est choisi sur notre simulateur, qui reprend la dérive décrite par le
+cahier des charges ; avec la dérive simulée, 0,883 est proche du bord bas de la fourchette, et
+une dérive réelle plus forte la ferait sortir. Sans durées réelles, aucun signal ne permettait de
+cibler les lignes touchées : c'est la limite d'une prédiction conforme hors ligne face à une
+dérive de la seule cible, que l'ACI corrige en service (section 7.4).
 
 ## 8.5 Simulateur et nouvelle ligne
 
