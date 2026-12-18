@@ -3,7 +3,8 @@
 
 Lancement :  uvicorn transmobil.api.app:create_app --factory --port 8000
 Variables d'environnement : TRANSMOBIL_MODELS_DIR (models), TRANSMOBIL_DATA_DIR (data/raw),
-TRANSMOBIL_DB (data/transmobil.db).
+TRANSMOBIL_DB (data/transmobil.db), TRANSMOBIL_LLM_PROVIDER (fournisseur de l'agent, lu par
+`transmobil.agent.make_provider`), TRANSMOBIL_AGENT_TRACE (journal JSONL de l'agent).
 
 L'agent LLM n'accède aux modèles qu'à travers cette API.
 """
@@ -11,19 +12,25 @@ L'agent LLM n'accède aux modèles qu'à travers cette API.
 from __future__ import annotations
 
 import os
+import threading
 import uuid
+from collections import OrderedDict
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 from typing import Literal
 
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.testclient import TestClient
 from pydantic import BaseModel, Field
 
+from transmobil.agent import Agent, LLMProvider, ToolRegistry
 from transmobil.data import load_trips
 from transmobil.metrics import rolling_rate
 from transmobil.quantile.explain import Explainer
 
+from .agent_backend import ApiBackend
 from .db import Database
 from .network import Network
 from .predictor import CorrectionInfinie, Predictor
@@ -31,6 +38,7 @@ from .predictor import CorrectionInfinie, Predictor
 Weather = Literal["sec", "pluie_legere", "forte_pluie"]
 Event = Literal["aucun", "marche", "match", "fete_religieuse"]
 ALERT_THRESHOLD = 0.85
+MAX_CHAT_SESSIONS = 100  # conversations gardées en mémoire ; la plus ancienne est oubliée
 
 
 # ---------------------------------------------------------------------------------------------
@@ -100,6 +108,26 @@ class ChatRequest(BaseModel):
     session_id: str | None = None
 
 
+class ChatResponse(BaseModel):
+    session_id: str
+    answer: str
+    prediction_ids: list[str]  # traçabilité : prédictions faites pendant ce tour
+    tool_calls: list[dict]  # outils appelés : nom, arguments, succès
+    blocked_numbers: list[float]  # chiffres retirés par le garde-fou de B
+    fallback_used: bool
+
+
+def _provider_from_env() -> Callable[[], LLMProvider] | None:
+    """Fournisseur de l'agent (B) : `transmobil.agent.make_provider(nom)`, nom lu dans
+    TRANSMOBIL_LLM_PROVIDER. None tant que B n'expose pas cette fabrique."""
+    try:
+        from transmobil.agent import make_provider  # type: ignore[attr-defined]
+    except ImportError:
+        return None
+    name = os.getenv("TRANSMOBIL_LLM_PROVIDER")
+    return lambda: make_provider(name)
+
+
 # ---------------------------------------------------------------------------------------------
 # Application
 # ---------------------------------------------------------------------------------------------
@@ -108,6 +136,8 @@ def create_app(
     data_dir: Path | None = None,
     db_path: Path | str | None = None,
     trips: pd.DataFrame | None = None,
+    llm_provider: Callable[[], LLMProvider] | None = None,
+    agent_clock: Callable[[], datetime] | None = None,
 ) -> FastAPI:
     models_dir = Path(models_dir or os.getenv("TRANSMOBIL_MODELS_DIR", "models"))
     data_dir = Path(data_dir or os.getenv("TRANSMOBIL_DATA_DIR", "data/raw"))
@@ -418,15 +448,61 @@ def create_app(
             "series": series,
         }
 
-    @app.post("/chat")
-    def chat(req: ChatRequest):
-        """Délègue à l'agent (étudiant B) : transmobil.agent.chat(message, session_id) -> dict."""
-        try:
-            from transmobil.agent import chat as agent_chat
-        except ImportError as exc:
+    # -- /chat : boucle d'agent de B, outils servis par cette même API -------------------------
+    provider_factory = llm_provider or _provider_from_env()
+    trace = os.getenv("TRANSMOBIL_AGENT_TRACE", "data/agent_trace.jsonl")
+    sessions: OrderedDict[str, tuple[Agent, threading.Lock]] = OrderedDict()
+    sessions_lock = threading.Lock()
+    inner: dict[str, TestClient] = {}
+
+    def new_agent() -> Agent:
+        if provider_factory is None:
             raise HTTPException(
-                501, "Agent LLM pas encore branché (transmobil.agent.chat)"
-            ) from exc
-        return agent_chat(req.message, req.session_id)
+                503, "Aucun fournisseur LLM configuré (transmobil.agent.make_provider absent)"
+            )
+        try:
+            provider = provider_factory()
+        except Exception as exc:  # clé d'API absente, Ollama arrêté...
+            raise HTTPException(503, f"Fournisseur LLM indisponible : {exc}") from exc
+        if "client" not in inner:
+            # Appels en mémoire, sans réseau : l'agent passe par les mêmes routes que tout client.
+            inner["client"] = TestClient(app, raise_server_exceptions=False)
+        backend = ApiBackend(inner["client"])
+        registry = ToolRegistry(backend, **({"clock": agent_clock} if agent_clock else {}))
+        return Agent(provider, registry, trace_path=Path(trace) if trace else None)
+
+    def session(session_id: str | None) -> tuple[str, Agent, threading.Lock]:
+        with sessions_lock:
+            if session_id in sessions:
+                sessions.move_to_end(session_id)
+                agent, lock = sessions[session_id]
+                return session_id, agent, lock
+        agent, lock = new_agent(), threading.Lock()  # hors verrou : peut être lent
+        sid = session_id or uuid.uuid4().hex[:12]
+        with sessions_lock:
+            sessions[sid] = (agent, lock)
+            while len(sessions) > MAX_CHAT_SESSIONS:
+                sessions.popitem(last=False)
+        return sid, agent, lock
+
+    @app.post("/chat", response_model=ChatResponse)
+    def chat(req: ChatRequest):
+        """Un tour de conversation avec l'agent de B. Garder `session_id` pour continuer."""
+        sid, agent, lock = session(req.session_id)
+        with lock:  # deux messages simultanés d'une même conversation : l'un après l'autre
+            try:
+                res = agent.run(req.message)
+            except HTTPException:
+                raise
+            except Exception as exc:  # panne du fournisseur LLM (réseau, quota...)
+                raise HTTPException(502, f"Erreur du fournisseur LLM : {exc}") from exc
+        return ChatResponse(
+            session_id=sid,
+            answer=res.answer,
+            prediction_ids=res.prediction_ids,
+            tool_calls=res.tool_calls,
+            blocked_numbers=res.blocked_numbers,
+            fallback_used=res.fallback_used,
+        )
 
     return app

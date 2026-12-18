@@ -489,8 +489,9 @@ with tab_chat:
         if code == 200:
             st.session_state["session_id"] = rep.get("session_id")
             answer = rep.get("answer") or rep.get("message") or str(rep)
-        elif code == 501:
-            answer = "L'agent LLM n'est pas encore branché sur l'API (`transmobil.agent.chat`)."
+        elif code == 503:
+            detail = rep.get("detail") if isinstance(rep, dict) else rep
+            answer = f"Assistant indisponible : {detail}"
         else:
             answer = f"Erreur {code} : {rep.get('detail') if isinstance(rep, dict) else rep}"
         st.session_state["chat"].append({"role": "assistant", "content": answer})

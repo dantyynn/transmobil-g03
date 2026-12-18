@@ -127,8 +127,9 @@ def test_coverage_reports_feedback(client):
     assert isinstance(c["alerts"], list)
 
 
-def test_chat_not_plugged_yet_is_501(client):
-    assert client.post("/chat", json={"message": "Bonjour"}).status_code in (200, 501)
+def test_chat_without_llm_provider_is_503(client):
+    r = client.post("/chat", json={"message": "Bonjour"})
+    assert r.status_code == 503 and "fournisseur" in r.json()["detail"].lower()
 
 
 def test_explain_returns_five_factors(client):
