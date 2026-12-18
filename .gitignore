@@ -45,3 +45,6 @@ data/raw/
 models/
 data/sim/
 docs/replay_trips.csv
+
+# Donnees locales (agent : journaux, bases)
+data/

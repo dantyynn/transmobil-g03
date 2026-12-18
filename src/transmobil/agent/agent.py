@@ -1,0 +1,188 @@
+"""Boucle d'agent à function calling : multi-tours, erreurs d'outil, auto-correction (EF3)."""
+
+from __future__ import annotations
+
+import json
+import time
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from pydantic import BaseModel
+
+from transmobil.agent.backend import ToolError
+from transmobil.agent.guard import allowed_numbers, unsupported_numbers
+from transmobil.agent.llm import LLMProvider, LLMResponse, ToolCall
+from transmobil.agent.prompts import ABORT, CORRECTION, FALLBACK, SYSTEM_PROMPT
+from transmobil.agent.tools import ToolRegistry
+
+
+@dataclass
+class AgentResult:
+    answer: str
+    tool_calls: list[dict[str, Any]] = field(default_factory=list)
+    prediction_ids: list[str] = field(default_factory=list)
+    blocked_numbers: list[float] = field(default_factory=list)
+    fallback_used: bool = False
+
+
+def _find_prediction_ids(obj: Any, out: list[str]) -> None:
+    if isinstance(obj, dict):
+        for key, value in obj.items():
+            if key == "prediction_id" and isinstance(value, str):
+                out.append(value)
+            else:
+                _find_prediction_ids(value, out)
+    elif isinstance(obj, list):
+        for value in obj:
+            _find_prediction_ids(value, out)
+
+
+class Agent:
+    """Conversation à état : les messages et les résultats d'outils persistent entre les tours."""
+
+    def __init__(
+        self,
+        provider: LLMProvider,
+        registry: ToolRegistry,
+        *,
+        system_prompt: str = SYSTEM_PROMPT,
+        max_steps: int = 8,
+        max_retries: int = 2,
+        trace_path: Path | None = None,
+    ) -> None:
+        self.provider = provider
+        self.registry = registry
+        self.max_steps = max_steps
+        self.max_retries = max_retries
+        self.trace_path = trace_path
+        self._system_prompt = system_prompt
+        self.reset()
+
+    def reset(self) -> None:
+        self._messages: list[dict[str, Any]] = [{"role": "system", "content": self._system_prompt}]
+        self._user_texts: list[str] = []
+        self._tool_results: list[Any] = []
+
+    # -- journalisation JSONL (EF3.6) ---------------------------------------------------------
+    def _trace(self, event: dict[str, Any]) -> None:
+        if self.trace_path is None:
+            return
+        self.trace_path.parent.mkdir(parents=True, exist_ok=True)
+        record = {"ts": datetime.now(UTC).isoformat(), **event}
+        with self.trace_path.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(record, ensure_ascii=False, default=str) + "\n")
+
+    def _ask(self) -> LLMResponse:
+        start = time.perf_counter()
+        resp = self.provider.complete(self._messages, self.registry.specs())
+        self._trace(
+            {
+                "event": "llm",
+                "provider": self.provider.name,
+                "latency_ms": round((time.perf_counter() - start) * 1000, 1),
+                "input_tokens": resp.usage.input_tokens,
+                "output_tokens": resp.usage.output_tokens,
+                "tool_calls": [c.name for c in resp.tool_calls],
+            }
+        )
+        return resp
+
+    def _allowed(self) -> set[float]:
+        return allowed_numbers(self._user_texts, self._tool_results)
+
+    # -- exécution d'un appel d'outil ---------------------------------------------------------
+    def _handle_call(
+        self,
+        call: ToolCall,
+        failures: dict[str, int],
+        log: list[dict[str, Any]],
+        prediction_ids: list[str],
+    ) -> bool:
+        """Exécute un appel, ajoute le résultat aux messages. Retourne True pour abandonner."""
+        start = time.perf_counter()
+        model: BaseModel | None
+        model, error = self.registry.validate(call.name, call.arguments)
+        result: dict[str, Any]
+        abort = False
+        if error is not None:
+            failures[call.name] = failures.get(call.name, 0) + 1
+            result = {"error": error}
+            abort = failures[call.name] > self.max_retries
+        else:
+            assert model is not None
+            try:
+                result = self.registry.execute(call.name, model)
+                _find_prediction_ids(result, prediction_ids)
+            except ToolError as exc:
+                result = {"error": str(exc)}
+        self._tool_results.append(result)
+        ok = "error" not in result
+        log.append({"name": call.name, "arguments": call.arguments, "ok": ok})
+        self._messages.append(
+            {
+                "role": "tool",
+                "tool_call_id": call.id,
+                "name": call.name,
+                "content": json.dumps(result, ensure_ascii=False, default=str),
+            }
+        )
+        self._trace(
+            {
+                "event": "tool",
+                "name": call.name,
+                "ok": ok,
+                "error": result.get("error"),
+                "latency_ms": round((time.perf_counter() - start) * 1000, 1),
+            }
+        )
+        return abort
+
+    # -- un tour de conversation --------------------------------------------------------------
+    def run(self, user_message: str) -> AgentResult:
+        self._messages.append({"role": "user", "content": user_message})
+        self._user_texts.append(user_message)
+        log: list[dict[str, Any]] = []
+        prediction_ids: list[str] = []
+        blocked: list[float] = []
+        failures: dict[str, int] = {}
+        corrected = False
+
+        def finish(text: str, *, fallback: bool = False) -> AgentResult:
+            self._messages.append({"role": "assistant", "content": text})
+            return AgentResult(text, log, prediction_ids, blocked, fallback)
+
+        for _ in range(self.max_steps):
+            resp = self._ask()
+            if resp.tool_calls:
+                self._messages.append(
+                    {
+                        "role": "assistant",
+                        "content": resp.text or "",
+                        "tool_calls": [
+                            {"id": c.id, "name": c.name, "arguments": c.arguments}
+                            for c in resp.tool_calls
+                        ],
+                    }
+                )
+                # Tous les appels d'une même réponse sont traités (appels parallèles, EF3.3).
+                aborts = [
+                    self._handle_call(c, failures, log, prediction_ids) for c in resp.tool_calls
+                ]
+                if any(aborts):
+                    return finish(ABORT, fallback=True)
+                continue
+
+            text = (resp.text or "").strip()
+            bad = unsupported_numbers(text, self._allowed())
+            if not bad:
+                return finish(text)
+            blocked.extend(bad)
+            if corrected:
+                return finish(FALLBACK, fallback=True)
+            corrected = True
+            self._messages.append({"role": "assistant", "content": text})
+            numbers = ", ".join(f"{n:g}" for n in bad)
+            self._messages.append({"role": "user", "content": CORRECTION.format(numbers=numbers)})
+        return finish(FALLBACK, fallback=True)
