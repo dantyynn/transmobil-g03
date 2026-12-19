@@ -17,6 +17,10 @@ permet de les retrouver.
   après le rejeu) ;
 - rédaction de premiers jets : revues de sprint, fiches, chapitres A du présent rapport ;
 - commandes Git et préparation des pull requests.
+- fin de la partie B, reprise par A en accord avec B le 19/12 faute de temps : fournisseur Claude,
+  40 scénarios et script d'évaluation de l'agent (T23), expérience de validité et comparaison
+  MAPIE (T18), corrections de la boucle d'agent, rédaction des chapitres 4 et 5. B relit ce code
+  et ces chapitres avant l'oral.
 
 **Ce qui n'a pas été délégué** : les choix de modélisation (log(durée), indicateur
 `traffic_missing`, choix du modèle servi sur août), les décisions de binôme et la validation des

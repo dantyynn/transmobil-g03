@@ -93,8 +93,9 @@ borne haute) sur chaque ligne directe, et garde le départ le plus tardif.
 **Pont vers l'agent.** L'agent de B appelle ses outils à travers une interface `Backend` ; la
 classe `ApiBackend` (A) l'implémente en appelant ces routes. L'agent n'a donc accès à aucun chiffre
 qui ne vienne de l'API ; une erreur HTTP lui est renvoyée comme erreur d'outil, pour qu'il se
-corrige ou interroge l'usager. Le contrat de `latest_departure` ne contient pas d'arrêt de départ :
-le pont prend le dernier arrêt de départ de la conversation, ou demande à l'usager.
+corrige ou interroge l'usager. Pour `latest_departure`, l'arrêt de départ est un argument
+facultatif (ajouté pendant l'évaluation de l'agent) ; s'il manque, le pont prend le dernier arrêt de
+départ de la conversation, ou demande à l'usager.
 
 **Performances** (CPU portable, 200 requêtes) : `/predict` p50 11 ms, **p95 32 ms** (cible
 < 200 ms) ; `/explain` p95 23 ms (cible < 300 ms).
