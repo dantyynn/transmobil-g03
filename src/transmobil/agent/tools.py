@@ -37,16 +37,15 @@ TOOLS: dict[str, tuple[type[BaseModel], str]] = {
     ),
     "compare_routes": (
         CompareRoutesInput,
-        "Compare 2 \\u00e0 3 itin\\u00e9raires entre deux arr\\u00eats "
-        "d\\u00e9j\\u00e0 r\\u00e9solus. "
+        "Compare 2 à 3 itinéraires entre deux arrêts déjà résolus. "
         "Exige departure_ts : date et heure futures au format ISO 8601 avec fuseau horaire. "
-        "Si cette information manque, demande-la "
-        "\\u00e0 l\\u2019usager ; ne l\\u2019invente jamais. "
-        "Classe les itin\\u00e9raires par borne haute de l\\u2019intervalle.",
+        "Si cette information manque, demande-la à l'usager ; ne l'invente jamais. "
+        "Classe les itinéraires par borne haute de l'intervalle.",
     ),
     "latest_departure": (
         LatestDepartureInput,
-        "Heure de départ maximale pour arriver à une heure souhaitée avec un risque accepté.",
+        "Heure de départ maximale pour arriver à destination à l'heure souhaitée, avec un "
+        "risque de retard accepté (0,05 = 5 %). Donne origin_stop si l'usager a dit d'où il part.",
     ),
     "explain_prediction": (
         ExplainPredictionInput,
@@ -75,6 +74,10 @@ class ToolRegistry:
     def __init__(self, backend: Backend, clock: Callable[[], datetime] = _utcnow) -> None:
         self._backend = backend
         self._clock = clock
+
+    def now(self) -> datetime:
+        """Heure courante vue par l'agent (horloge fixe dans les tests et l'évaluation)."""
+        return self._clock()
 
     def specs(self) -> list[dict[str, Any]]:
         return [

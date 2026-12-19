@@ -2,7 +2,7 @@
 PY ?= python
 export PYTHONPATH := src
 
-.PHONY: data simulate train calibrate evaluate all predict serve dashboard replay test lint cov rapport
+.PHONY: data simulate train calibrate evaluate all predict serve dashboard replay test lint cov rapport agent-eval typecheck
 data:
 	$(PY) -c "from transmobil.data import load_trips, temporal_split; \
 t=load_trips(); a,b,c=temporal_split(t); print(len(a),len(b),len(c))"
@@ -21,6 +21,10 @@ serve:
 	$(PY) -m uvicorn transmobil.api.app:create_app --factory --host 0.0.0.0 --port 8000
 dashboard:
 	$(PY) -m streamlit run dashboard/app.py
+agent-eval:  # 40 scénarios, modèle API puis modèle local -> docs/agent_eval.json
+	$(PY) -m transmobil.agent.evaluate --provider claude --provider ollama
+typecheck:
+	mypy src/transmobil/conformal src/transmobil/agent
 replay:
 	$(PY) -m transmobil.replay --per-day 100
 test:

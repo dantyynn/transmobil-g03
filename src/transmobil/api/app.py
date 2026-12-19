@@ -118,12 +118,12 @@ class ChatResponse(BaseModel):
 
 
 def _provider_from_env() -> Callable[[], LLMProvider] | None:
-    """Fournisseur de l'agent (B) : `transmobil.agent.make_provider(nom)`, nom lu dans
-    TRANSMOBIL_LLM_PROVIDER. None tant que B n'expose pas cette fabrique."""
-    try:
-        from transmobil.agent import make_provider  # type: ignore[attr-defined]
-    except ImportError:
-        return None
+    """Fournisseur de l'agent : `make_provider(nom)`, nom lu dans TRANSMOBIL_LLM_PROVIDER
+    (claude ou ollama), après lecture du fichier .env local s'il existe."""
+    from transmobil.agent import make_provider
+    from transmobil.envfile import load_dotenv
+
+    load_dotenv()
     name = os.getenv("TRANSMOBIL_LLM_PROVIDER")
     return lambda: make_provider(name)
 
@@ -473,7 +473,7 @@ def create_app(
 
     def session(session_id: str | None) -> tuple[str, Agent, threading.Lock]:
         with sessions_lock:
-            if session_id in sessions:
+            if session_id is not None and session_id in sessions:
                 sessions.move_to_end(session_id)
                 agent, lock = sessions[session_id]
                 return session_id, agent, lock

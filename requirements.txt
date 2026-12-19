@@ -16,6 +16,7 @@ pydantic==2.14.4
 httpx==0.29.0
 streamlit==1.67.0
 altair==6.3.0
+anthropic==2.23.0
 pytest
 pytest-cov
 ruff

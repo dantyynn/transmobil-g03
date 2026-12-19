@@ -26,7 +26,11 @@ class Backend(Protocol):
     ) -> dict[str, Any]: ...
 
     def latest_departure(
-        self, destination: str, desired_arrival_ts: datetime, accepted_risk: float
+        self,
+        destination: str,
+        desired_arrival_ts: datetime,
+        accepted_risk: float,
+        origin_stop: str | None = None,
     ) -> dict[str, Any]: ...
 
     def explain_prediction(self, trip_id: str) -> dict[str, Any]: ...
@@ -129,8 +133,14 @@ class FakeBackend:
         }
 
     def latest_departure(
-        self, destination: str, desired_arrival_ts: datetime, accepted_risk: float
+        self,
+        destination: str,
+        desired_arrival_ts: datetime,
+        accepted_risk: float,
+        origin_stop: str | None = None,
     ) -> dict[str, Any]:
+        if origin_stop is not None:
+            self._stop_id(origin_stop)
         self._stop_id(destination)
         upper = 52.0
         return {

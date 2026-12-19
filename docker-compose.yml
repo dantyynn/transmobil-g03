@@ -21,6 +21,10 @@ services:
         required: false
     environment:
       TRANSMOBIL_DB: data/transmobil.db
+      # Ollama tourne sur la machine hôte (modèle local de l'agent).
+      OLLAMA_HOST: http://host.docker.internal:11434
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - ./data:/app/data
       - ./models:/app/models

@@ -51,6 +51,15 @@ def _explicit_stop_lookup(message: str) -> str | None:
         return None
 
     query = match.group(1).strip().rstrip(" \t.,!?;:")
+    # « Cherche un trajet de Parcelles à Plateau demain » n'est pas une recherche d'arrêt :
+    # on laisse alors le LLM décider (chiffres, mots de trajet ou plusieurs lieux).
+    if re.search(
+        r"\d|\b(?:trajet|itin[ée]raire|bus|ligne|heure|dur[ée]e|depuis|vers|pour|entre)\b"
+        r"|\b(?:de|du|des|d['\u2019])\s.+\s(?:[àa]|au|aux|jusqu['\u2019][àa])\s",
+        query,
+        flags=re.IGNORECASE,
+    ):
+        return None
     query = re.sub(
         r"^(?:l['\u2019]arr[e\u00ea]t|arr[e\u00ea]t)\s+",
         "",
@@ -58,6 +67,9 @@ def _explicit_stop_lookup(message: str) -> str | None:
         flags=re.IGNORECASE,
     )
     return query or None
+
+
+_WEEKDAYS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
 
 
 class Agent:
@@ -81,10 +93,26 @@ class Agent:
         self._system_prompt = system_prompt
         self.reset()
 
+    def _system_with_date(self) -> str:
+        now = self.registry.now()
+        return (
+            f"{self._system_prompt}\n"
+            f"Date et heure actuelles à Dakar (UTC+0) : {now.isoformat(timespec='minutes')} "
+            f"({_WEEKDAYS[now.weekday()]}). Sers-t'en pour convertir « demain », « ce soir »... "
+            "en date ISO 8601 avec fuseau (+00:00)."
+        )
+
     def reset(self) -> None:
-        self._messages: list[dict[str, Any]] = [{"role": "system", "content": self._system_prompt}]
+        self._messages: list[dict[str, Any]] = [
+            {"role": "system", "content": self._system_with_date()}
+        ]
         self._user_texts: list[str] = []
         self._tool_results: list[Any] = []
+
+    @property
+    def tool_results(self) -> list[Any]:
+        """Résultats d'outils de la conversation (lecture seule, pour l'évaluation)."""
+        return list(self._tool_results)
 
     # -- journalisation JSONL (EF3.6) ---------------------------------------------------------
     def _trace(self, event: dict[str, Any]) -> None:
@@ -170,8 +198,11 @@ class Agent:
         failures: dict[str, int] = {}
         corrected = False
 
-        def finish(text: str, *, fallback: bool = False) -> AgentResult:
-            self._messages.append({"role": "assistant", "content": text})
+        def finish(text: str, *, fallback: bool = False, raw: Any = None) -> AgentResult:
+            message: dict[str, Any] = {"role": "assistant", "content": text}
+            if raw is not None and not fallback:
+                message["raw"] = raw
+            self._messages.append(message)
             return AgentResult(text, log, prediction_ids, blocked, fallback)
 
         # Une recherche explicite est executee cote Python.
@@ -235,6 +266,7 @@ class Agent:
                     {
                         "role": "assistant",
                         "content": resp.text or "",
+                        "raw": resp.raw,
                         "tool_calls": [
                             {"id": c.id, "name": c.name, "arguments": c.arguments}
                             for c in resp.tool_calls
@@ -252,12 +284,12 @@ class Agent:
             text = (resp.text or "").strip()
             bad = unsupported_numbers(text, self._allowed())
             if not bad:
-                return finish(text)
+                return finish(text, raw=resp.raw)
             blocked.extend(bad)
             if corrected:
                 return finish(FALLBACK, fallback=True)
             corrected = True
-            self._messages.append({"role": "assistant", "content": text})
+            self._messages.append({"role": "assistant", "content": text, "raw": resp.raw})
             numbers = ", ".join(f"{n:g}" for n in bad)
             self._messages.append({"role": "user", "content": CORRECTION.format(numbers=numbers)})
         return finish(FALLBACK, fallback=True)

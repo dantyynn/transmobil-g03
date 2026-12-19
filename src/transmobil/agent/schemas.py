@@ -66,6 +66,8 @@ class LatestDepartureInput(ToolInput):
     destination: NonEmptyString
     desired_arrival_ts: datetime
     accepted_risk: Probability
+    # Facultatif : sans lui, le service reprend l'arrêt de départ de la conversation.
+    origin_stop: NonEmptyString | None = None
 
     @field_validator("desired_arrival_ts")
     @classmethod

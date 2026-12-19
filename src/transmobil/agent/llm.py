@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any, Protocol
@@ -29,6 +30,8 @@ class LLMResponse:
     text: str | None = None
     tool_calls: tuple[ToolCall, ...] = ()
     usage: Usage = field(default_factory=Usage)
+    # Contenu brut renvoyé par le fournisseur (blocs Claude), rejoué tel quel au tour suivant.
+    raw: Any = field(default=None, compare=False, repr=False)
 
 
 class LLMProvider(Protocol):
@@ -252,17 +255,161 @@ class OllamaProvider:
         )
 
 
+class ClaudeProvider:
+    """Modèle API (EF3.4) : Claude via le SDK officiel `anthropic`.
+
+    La clé n'est jamais dans le code : le SDK la lit dans ANTHROPIC_API_KEY (fichier .env ignoré
+    par Git) ou dans la session ouverte par `ant auth login`.
+    """
+
+    name = "claude"
+
+    def __init__(
+        self,
+        model: str = "claude-opus-5-5",
+        effort: str = "low",
+        max_tokens: int = 4096,
+        timeout: float = 60.0,
+        client: Any = None,
+    ) -> None:
+        if not model.strip():
+            raise ValueError("Le nom du modèle Claude ne peut pas être vide.")
+        if effort not in {"low", "medium", "high", "xhigh", "max"}:
+            raise ValueError(f"Niveau d'effort inconnu : {effort!r}.")
+        self.model = model
+        self.effort = effort
+        self.max_tokens = max_tokens
+        if client is None:
+            import anthropic  # import tardif : les tests et Ollama n'en ont pas besoin
+
+            client = anthropic.Anthropic(timeout=timeout, max_retries=2)
+        self._client = client
+
+    @staticmethod
+    def _convert_messages(
+        messages: list[dict[str, Any]],
+    ) -> tuple[str, list[dict[str, Any]]]:
+        """Format neutre -> (system, messages Claude).
+
+        Les résultats d'outils consécutifs sont regroupés dans un seul message `user` : c'est
+        ce qu'attend l'API pour des appels parallèles (EF3.3). Un message `assistant` produit par
+        Claude est rejoué avec ses blocs bruts (`raw`), réflexion comprise.
+        """
+        system_parts: list[str] = []
+        out: list[dict[str, Any]] = []
+        for message in messages:
+            role = message.get("role")
+            content = message.get("content") or ""
+            if role == "system":
+                if content:
+                    system_parts.append(content)
+                continue
+            if role == "tool":
+                block = {
+                    "type": "tool_result",
+                    "tool_use_id": message["tool_call_id"],
+                    "content": content,
+                }
+                if '"error"' in content[:12]:
+                    block["is_error"] = True
+                if out and out[-1]["role"] == "user" and isinstance(out[-1]["content"], list):
+                    if all(b.get("type") == "tool_result" for b in out[-1]["content"]):
+                        out[-1]["content"].append(block)
+                        continue
+                out.append({"role": "user", "content": [block]})
+                continue
+            if role == "assistant":
+                if message.get("raw") is not None:
+                    out.append({"role": "assistant", "content": message["raw"]})
+                    continue
+                blocks: list[dict[str, Any]] = []
+                if content:
+                    blocks.append({"type": "text", "text": content})
+                for call in message.get("tool_calls") or []:
+                    args = call.get("arguments", {})
+                    if isinstance(args, str):
+                        args = json.loads(args)
+                    blocks.append(
+                        {"type": "tool_use", "id": call["id"], "name": call["name"], "input": args}
+                    )
+                if blocks:
+                    out.append({"role": "assistant", "content": blocks})
+                continue
+            if role == "user":
+                out.append({"role": "user", "content": content})
+                continue
+            raise ValueError(f"Rôle de message non pris en charge : {role!r}")
+        return "\n\n".join(system_parts), out
+
+    @staticmethod
+    def _convert_tools(tools: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        return [
+            {"name": t["name"], "description": t["description"], "input_schema": t["parameters"]}
+            for t in tools
+        ]
+
+    def complete(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> LLMResponse:
+        system, converted = self._convert_messages(messages)
+        kwargs: dict[str, Any] = {
+            "model": self.model,
+            "max_tokens": self.max_tokens,
+            "system": system,
+            "messages": converted,
+            "output_config": {"effort": self.effort},
+            "cache_control": {"type": "ephemeral"},
+        }
+        if tools:
+            kwargs["tools"] = self._convert_tools(tools)
+        try:
+            response = self._client.messages.create(**kwargs)
+        except Exception as exc:  # erreurs réseau, quota, clé absente...
+            raise RuntimeError(f"Erreur de l'API Claude : {exc}") from exc
+
+        if getattr(response, "stop_reason", None) == "refusal":
+            return LLMResponse(text="Je ne peux pas répondre à cette demande.", usage=Usage())
+
+        texts: list[str] = []
+        calls: list[ToolCall] = []
+        for block in response.content:
+            if block.type == "text":
+                texts.append(block.text)
+            elif block.type == "tool_use":
+                calls.append(ToolCall(id=block.id, name=block.name, arguments=dict(block.input)))
+        usage = Usage(
+            input_tokens=int(getattr(response.usage, "input_tokens", 0) or 0),
+            output_tokens=int(getattr(response.usage, "output_tokens", 0) or 0),
+        )
+        raw = [block.model_dump(exclude_none=True) for block in response.content]
+        return LLMResponse(text="".join(texts), tool_calls=tuple(calls), usage=usage, raw=raw)
+
+
+PROVIDER_NAMES = ("claude", "ollama")
+
+
 def make_provider(name: str | None) -> LLMProvider:
-    """Create the configured LLM provider."""
+    """Fournisseur choisi par son nom (variable TRANSMOBIL_LLM_PROVIDER pour l'API).
+
+    - « claude » (alias « anthropic », « api ») : modèle API, ANTHROPIC_MODEL pour en changer ;
+    - « ollama » : modèle local, OLLAMA_MODEL et OLLAMA_HOST pour le configurer.
+    """
     if name is None or not name.strip():
         raise ValueError(
-            "Aucun fournisseur LLM configure. "
-            "Definissez TRANSMOBIL_LLM_PROVIDER (exemple : ollama)."
+            "Aucun fournisseur LLM configuré. "
+            "Définissez TRANSMOBIL_LLM_PROVIDER (claude ou ollama)."
         )
 
     provider_name = name.strip().lower()
 
+    if provider_name in {"claude", "anthropic", "api"}:
+        return ClaudeProvider(model=os.environ.get("ANTHROPIC_MODEL") or "claude-opus-5-5")
     if provider_name == "ollama":
-        return OllamaProvider()
+        return OllamaProvider(
+            model=os.environ.get("OLLAMA_MODEL") or "qwen2.5:3b",
+            base_url=os.environ.get("OLLAMA_HOST") or "http://localhost:11434",
+        )
 
-    raise ValueError(f"Fournisseur LLM inconnu : {name!r}. Fournisseur disponible : ollama.")
+    raise ValueError(
+        f"Fournisseur LLM inconnu : {name!r}. Fournisseurs disponibles : "
+        + ", ".join(PROVIDER_NAMES)
+        + "."
+    )
