@@ -21,6 +21,8 @@ services:
         required: false
     environment:
       TRANSMOBIL_DB: data/transmobil.db
+      # Modèle local par défaut ; TRANSMOBIL_LLM_PROVIDER=claude dans .env pour le modèle API.
+      TRANSMOBIL_LLM_PROVIDER: ${TRANSMOBIL_LLM_PROVIDER:-ollama}
       # Ollama tourne sur la machine hôte (modèle local de l'agent).
       OLLAMA_HOST: http://host.docker.internal:11434
     extra_hosts:

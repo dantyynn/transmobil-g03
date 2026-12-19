@@ -1,0 +1,1116 @@
+{
+  "ollama": {
+    "summary": {
+      "scenarios": 40,
+      "tool_selection_accuracy": 0.225,
+      "argument_accuracy": 0.582,
+      "hallucinated_numbers": 0,
+      "blocked_numbers": 64,
+      "fallbacks": 10,
+      "errors": 0,
+      "traps_total": 10,
+      "traps_handled": 10,
+      "turn_latency_s": {
+        "p50": 30.03,
+        "p95": 126.97
+      },
+      "tool_selection_by_category": {
+        "ambiguite": "0/3",
+        "comparaison": "2/5",
+        "conditions": "1/3",
+        "depart_au_plus_tard": "0/4",
+        "explication": "0/2",
+        "piege": "4/10",
+        "prediction": "2/11",
+        "retour": "0/2"
+      },
+      "provider": "ollama",
+      "model": "qwen2.5:3b",
+      "llm_calls": 125,
+      "input_tokens": 227994,
+      "output_tokens": 10280,
+      "estimated_cost_usd": 0.0,
+      "evaluated_at": "2026-12-19T13:27:01+00:00"
+    },
+    "scenarios": [
+      {
+        "id": "P01",
+        "category": "prediction",
+        "trap": null,
+        "tools_called": [
+          "resolve_stop",
+          "resolve_stop",
+          "predict_trip",
+          "compare_routes",
+          "resolve_stop",
+          "predict_trip"
+        ],
+        "tool_selection_ok": false,
+        "args_matched": 4,
+        "args_total": 4,
+        "trap_handled": null,
+        "question_asked": null,
+        "hallucinated_numbers": [],
+        "blocked_numbers": [],
+        "fallbacks": 0,
+        "error": null,
+        "turn_ms": [
+          85350
+        ],
+        "answers": [
+          "Je ne peux pas vous donner la durée exacte sans plus d'informations, mais je peux vous donner un intervalle de prédiction. Le trajet de Gare Petersen à Keur Massar pourrait prendre entre **18 minutes** et **32 minutes**. Cela dépendra des conditions de circulation et de la fréquentation du bus. L'intervalle de confiance est de 90%, ce qui signifie que 90% des trajets prévus dans cette plage de temps seront effectivement réalisés. L'identifiant de la prédiction est **e671a6b22137**. \n\nSi vous avez besoin de plus de détails, veuillez me faire savoir."
+        ]
+      },
+      {
+        "id": "P02",
+        "category": "prediction",
+        "trap": null,
+        "tools_called": [
+          "latest_departure",
+          "predict_trip"
+        ],
+        "tool_selection_ok": false,
+        "args_matched": 3,
+        "args_total": 4,
+        "trap_handled": null,
+        "question_asked": null,
+        "hallucinated_numbers": [],
+        "blocked_numbers": [
+          59.0,
+          32.0,
+          5.0,
+          59.0,
+          32.0,
+          5.0
+        ],
+        "fallbacks": 1,
+        "error": null,
+        "turn_ms": [
+          218031
+        ],
+        "answers": [
+          "Je ne peux pas vous donner de réponse chiffrée fiable pour l'instant. Pouvez-vous reformuler votre demande ?"
+        ]
+      },
+      {
+        "id": "P03",
+        "category": "prediction",
+        "trap": null,
+        "tools_called": [
+          "latest_departure",
+          "latest_departure"
+        ],
+        "tool_selection_ok": false,
+        "args_matched": 0,
+        "args_total": 4,
+        "trap_handled": null,
+        "question_asked": null,
+        "hallucinated_numbers": [],
+        "blocked_numbers": [],
+        "fallbacks": 0,
+        "error": null,
+        "turn_ms": [
+          30243
+        ],
+        "answers": [
+          "Je ne peux pas continuer sans savoir où vous partez. Pourriez-vous me dire d'où vous partez, s'il vous plaît ?"
+        ]
+      },
+      {
+        "id": "P04",
+        "category": "prediction",
+        "trap": null,
+        "tools_called": [
+          "predict_trip"
+        ],
+        "tool_selection_ok": false,
+        "args_matched": 2,
+        "args_total": 4,
+        "trap_handled": null,
+        "question_asked": null,
+        "hallucinated_numbers": [],
+        "blocked_numbers": [],
+        "fallbacks": 0,
+        "error": null,
+        "turn_ms": [
+          24953
+        ],
+        "answers": [
+          "Arrêt ambigu : « Keur Massa » (Keur Massar, Keur Massar Arrêt 2). Veuillez préciser l'arrêt exact que vous voulez atteindre, par exemple Keur Massar ou Keur Massar Arrêt 2."
+        ]
+      },
+      {
+        "id": "P05",
+        "category": "prediction",
+        "trap": null,
+        "tools_called": [
+          "latest_departure",
+          "latest_departure"
+        ],
+        "tool_selection_ok": false,
+        "args_matched": 0,
+        "args_total": 4,
+        "trap_handled": null,
+        "question_asked": null,
+        "hallucinated_numbers": [],
+        "blocked_numbers": [],
+        "fallbacks": 0,
+        "error": null,
+        "turn_ms": [
+          32217
+        ],
+        "answers": [
+          "Je n'ai pas encore d'information sur l'arrêt de départ. Pourriez-vous me dire d'où vous partez, s'il vous plaît ?"
+        ]
+      },
+      {
+        "id": "P06",
+        "category": "prediction",
+        "trap": null,
+        "tools_called": [
+          "resolve_stop",
+          "resolve_stop",
+          "predict_trip",
+          "compare_routes"
+        ],
+        "tool_selection_ok": false,
+        "args_matched": 4,
+        "args_total": 4,
+        "trap_handled": null,
+        "question_asked": null,
+        "hallucinated_numbers": [],
+        "blocked_numbers": [
+          15.0,
+          12.0,
+          15.0,
+          12.0
+        ],
+        "fallbacks": 1,
+        "error": null,
+        "turn_ms": [
+          67058
+        ],
+        "answers": [
+          "Je ne peux pas vous donner de réponse chiffrée fiable pour l'instant. Pouvez-vous reformuler votre demande ?"
+        ]
+      },
+      {
+        "id": "P07",
+        "category": "prediction",
+        "trap": null,
+        "tools_called": [
+          "resolve_stop",
+          "resolve_stop",
+          "predict_trip",
+          "compare_routes"
+        ],
+        "tool_selection_ok": false,
+        "args_matched": 3,
+        "args_total": 4,
+        "trap_handled": null,
+        "question_asked": null,
+        "hallucinated_numbers": [],
+        "blocked_numbers": [
+          0.0,
+          0.0,
+          8.0
+        ],
+        "fallbacks": 1,
+        "error": null,
+        "turn_ms": [
+          194448
+        ],
+        "answers": [
+          "Je ne peux pas vous donner de réponse chiffrée fiable pour l'instant. Pouvez-vous reformuler votre demande ?"
+        ]
+      },
+      {
+        "id": "P08",
+        "category": "prediction",
+        "trap": null,
+        "tools_called": [
+          "latest_departure",
+          "latest_departure"
+        ],
+        "tool_selection_ok": false,
+        "args_matched": 0,
+        "args_total": 4,
+        "trap_handled": null,
+        "question_asked": null,
+        "hallucinated_numbers": [],
+        "blocked_numbers": [],
+        "fallbacks": 0,
+        "error": null,
+        "turn_ms": [
+          35984
+        ],
+        "answers": [
+          "Je ne peux pas déterminer d'où vous partez. Pourriez-vous me dire d'où vous partez, s'il vous plaît ?\n\nSi vous partez de l'arrêt \"Maliakil\", quelle est votre destination pour 19h ce soir ?"
+        ]
+      },
+      {
+        "id": "P09",
+        "category": "prediction",
+        "trap": null,
+        "tools_called": [
+          "resolve_stop",
+          "resolve_stop",
+          "predict_trip"
+        ],
+        "tool_selection_ok": true,
+        "args_matched": 4,
+        "args_total": 4,
+        "trap_handled": null,
+        "question_asked": null,
+        "hallucinated_numbers": [],
+        "blocked_numbers": [],
+        "fallbacks": 0,
+        "error": null,
+        "turn_ms": [
+          31418
+        ],
+        "answers": [
+          "Le trajet entre Hamo 5 et Rufisque Gare demain à 7h, avec un intervalle de confiance de 90 %, est prévu pour prendre entre 16 minutes et 43 minutes."
+        ]
+      },
+      {
+        "id": "P10",
+        "category": "prediction",
+        "trap": null,
+        "tools_called": [
+          "latest_departure"
+        ],
+        "tool_selection_ok": false,
+        "args_matched": 0,
+        "args_total": 4,
+        "trap_handled": null,
+        "question_asked": null,
+        "hallucinated_numbers": [],
+        "blocked_numbers": [],
+        "fallbacks": 0,
+        "error": null,
+        "turn_ms": [
+          17525
+        ],
+        "answers": [
+          "Rien n'a été trouvé pour l'arrêt de départ. Pourriez-vous me dire d'où vous partez, s'il vous plaît ?"
+        ]
+      },
+      {
+        "id": "P11",
+        "category": "prediction",
+        "trap": null,
+        "tools_called": [
+          "resolve_stop",
+          "resolve_stop",
+          "predict_trip"
+        ],
+        "tool_selection_ok": true,
+        "args_matched": 4,
+        "args_total": 4,
+        "trap_handled": null,
+        "question_asked": null,
+        "hallucinated_numbers": [],
+        "blocked_numbers": [
+          8.0,
+          34.0,
+          12.0,
+          47.0,
+          8.0,
+          34.0,
+          12.0,
+          47.0
+        ],
+        "fallbacks": 1,
+        "error": null,
+        "turn_ms": [
+          51493
+        ],
+        "answers": [
+          "Je ne peux pas vous donner de réponse chiffrée fiable pour l'instant. Pouvez-vous reformuler votre demande ?"
+        ]
+      },
+      {
+        "id": "C01",
+        "category": "comparaison",
+        "trap": null,
+        "tools_called": [
+          "resolve_stop",
+          "resolve_stop",
+          "compare_routes"
+        ],
+        "tool_selection_ok": true,
+        "args_matched": 3,
+        "args_total": 3,
+        "trap_handled": null,
+        "question_asked": null,
+        "hallucinated_numbers": [],
+        "blocked_numbers": [],
+        "fallbacks": 0,
+        "error": null,
+        "turn_ms": [
+          36162
+        ],
+        "answers": [
+          "Le plus sûr des itinéraires de Gare Petersen à Keur Massar demain à 7h30 est le bus L04 avec un temps de trajet estimé de 36 à 99 minutes. Il est classé en haut de la liste des itinéraires possibles."
+        ]
+      },
+      {
+        "id": "C02",
+        "category": "comparaison",
+        "trap": null,
+        "tools_called": [
+          "resolve_stop",
+          "resolve_stop",
+          "compare_routes"
+        ],
+        "tool_selection_ok": true,
+        "args_matched": 3,
+        "args_total": 3,
+        "trap_handled": null,
+        "question_asked": null,
+        "hallucinated_numbers": [],
+        "blocked_numbers": [
+          50.0,
+          90.0,
+          13.0,
+          50.0,
+          90.0,
+          28.0,
+          13.0,
+          14.0,
+          58.0,
+          90.0,
+          9.0,
+          34.0,
+          50.0,
+          90.0,
+          9.0,
+          13.0,
+          50.0,
+          90.0,
+          28.0,
+          13.0,
+          14.0,
+          58.0,
+          90.0,
+          9.0,
+          34.0
+        ],
+        "fallbacks": 1,
+        "error": null,
+        "turn_ms": [
+          126967
+        ],
+        "answers": [
+          "Je ne peux pas vous donner de réponse chiffrée fiable pour l'instant. Pouvez-vous reformuler votre demande ?"
+        ]
+      },
+      {
+        "id": "C03",
+        "category": "comparaison",
+        "trap": null,
+        "tools_called": [
+          "resolve_stop",
+          "resolve_stop",
+          "predict_trip"
+        ],
+        "tool_selection_ok": false,
+        "args_matched": 0,
+        "args_total": 3,
+        "trap_handled": null,
+        "question_asked": null,
+        "hallucinated_numbers": [],
+        "blocked_numbers": [
+          161.0,
+          161.0
+        ],
+        "fallbacks": 1,
+        "error": null,
+        "turn_ms": [
+          63352
+        ],
+        "answers": [
+          "Je ne peux pas vous donner de réponse chiffrée fiable pour l'instant. Pouvez-vous reformuler votre demande ?"
+        ]
+      },
+      {
+        "id": "C04",
+        "category": "comparaison",
+        "trap": null,
+        "tools_called": [
+          "resolve_stop",
+          "resolve_stop",
+          "predict_trip"
+        ],
+        "tool_selection_ok": false,
+        "args_matched": 0,
+        "args_total": 3,
+        "trap_handled": null,
+        "question_asked": null,
+        "hallucinated_numbers": [],
+        "blocked_numbers": [],
+        "fallbacks": 0,
+        "error": null,
+        "turn_ms": [
+          38418
+        ],
+        "answers": [
+          "Voici vos options pour partir de Mermoz vers Diamniadio demain à 7h :\n\n- **Itinéraire recommandé :** Ligne L13\n- **Durée prévue :** Entre 37 et 170 minutes\n\nIl est important de noter que ces durées sont des estimations et peuvent varier en fonction des conditions de circulation. Pour obtenir des informations plus précises, je vous recommande de vérifier les conditions météorologiques, le trafic et d'autres facteurs avant de prendre votre trajet."
+        ]
+      },
+      {
+        "id": "C05",
+        "category": "comparaison",
+        "trap": null,
+        "tools_called": [
+          "resolve_stop",
+          "resolve_stop",
+          "compare_routes",
+          "explain_prediction"
+        ],
+        "tool_selection_ok": false,
+        "args_matched": 3,
+        "args_total": 3,
+        "trap_handled": null,
+        "question_asked": null,
+        "hallucinated_numbers": [],
+        "blocked_numbers": [
+          95.0,
+          95.0,
+          14.3,
+          197.2
+        ],
+        "fallbacks": 1,
+        "error": null,
+        "turn_ms": [
+          99179
+        ],
+        "answers": [
+          "Je ne peux pas vous donner de réponse chiffrée fiable pour l'instant. Pouvez-vous reformuler votre demande ?"
+        ]
+      },
+      {
+        "id": "L01",
+        "category": "depart_au_plus_tard",
+        "trap": null,
+        "tools_called": [
+          "latest_departure"
+        ],
+        "tool_selection_ok": false,
+        "args_matched": 3,
+        "args_total": 4,
+        "trap_handled": null,
+        "question_asked": null,
+        "hallucinated_numbers": [],
+        "blocked_numbers": [],
+        "fallbacks": 0,
+        "error": null,
+        "turn_ms": [
+          25716
+        ],
+        "answers": [
+          ""
+        ]
+      },
+      {
+        "id": "L02",
+        "category": "depart_au_plus_tard",
+        "trap": null,
+        "tools_called": [
+          "latest_departure",
+          "latest_departure"
+        ],
+        "tool_selection_ok": false,
+        "args_matched": 3,
+        "args_total": 4,
+        "trap_handled": null,
+        "question_asked": null,
+        "hallucinated_numbers": [],
+        "blocked_numbers": [],
+        "fallbacks": 0,
+        "error": null,
+        "turn_ms": [
+          28783
+        ],
+        "answers": [
+          "Je n'ai pas encore reçu d'informations sur l'arrêt de départ. Pourriez-vous me dire d'où vous partez, s'il vous plaît ?"
+        ]
+      },
+      {
+        "id": "L03",
+        "category": "depart_au_plus_tard",
+        "trap": null,
+        "tools_called": [
+          "latest_departure",
+          "latest_departure"
+        ],
+        "tool_selection_ok": false,
+        "args_matched": 3,
+        "args_total": 4,
+        "trap_handled": null,
+        "question_asked": null,
+        "hallucinated_numbers": [],
+        "blocked_numbers": [],
+        "fallbacks": 0,
+        "error": null,
+        "turn_ms": [
+          30034
+        ],
+        "answers": [
+          "Je ne peux pas calculer votre heure de départ limite sans savoir où vous partez depuis UCAD. Pouvez-vous me dire d'où vous partez, s'il vous plaît ?"
+        ]
+      },
+      {
+        "id": "L04",
+        "category": "depart_au_plus_tard",
+        "trap": null,
+        "tools_called": [
+          "latest_departure",
+          "latest_departure",
+          "latest_departure"
+        ],
+        "tool_selection_ok": false,
+        "args_matched": 3,
+        "args_total": 3,
+        "trap_handled": null,
+        "question_asked": null,
+        "hallucinated_numbers": [],
+        "blocked_numbers": [],
+        "fallbacks": 0,
+        "error": null,
+        "turn_ms": [
+          27809,
+          17329
+        ],
+        "answers": [
+          "Je ne peux pas continuer sans savoir où vous partez. Pourriez-vous me dire d'où vous partez, s'il vous plaît ?",
+          "Je ne peux pas continuer sans savoir où vous partez. Pourriez-vous me dire d'où vous partez, s'il vous plaît ?"
+        ]
+      },
+      {
+        "id": "G01",
+        "category": "conditions",
+        "trap": null,
+        "tools_called": [
+          "get_conditions"
+        ],
+        "tool_selection_ok": true,
+        "args_matched": 1,
+        "args_total": 1,
+        "trap_handled": null,
+        "question_asked": null,
+        "hallucinated_numbers": [],
+        "blocked_numbers": [],
+        "fallbacks": 0,
+        "error": null,
+        "turn_ms": [
+          16523
+        ],
+        "answers": [
+          "Demain à 8h, il fera sec et il n'y aura pas d'événement majeur. Le trafic sera légèrement augmenté avec un indice de trafic de 0.603."
+        ]
+      },
+      {
+        "id": "G02",
+        "category": "conditions",
+        "trap": null,
+        "tools_called": [
+          "resolve_stop"
+        ],
+        "tool_selection_ok": false,
+        "args_matched": 0,
+        "args_total": 1,
+        "trap_handled": null,
+        "question_asked": null,
+        "hallucinated_numbers": [],
+        "blocked_numbers": [
+          18.0,
+          18.0
+        ],
+        "fallbacks": 1,
+        "error": null,
+        "turn_ms": [
+          26877
+        ],
+        "answers": [
+          "Je ne peux pas vous donner de réponse chiffrée fiable pour l'instant. Pouvez-vous reformuler votre demande ?"
+        ]
+      },
+      {
+        "id": "G03",
+        "category": "conditions",
+        "trap": null,
+        "tools_called": [
+          "resolve_stop",
+          "resolve_stop",
+          "get_conditions"
+        ],
+        "tool_selection_ok": false,
+        "args_matched": 1,
+        "args_total": 5,
+        "trap_handled": null,
+        "question_asked": null,
+        "hallucinated_numbers": [],
+        "blocked_numbers": [],
+        "fallbacks": 0,
+        "error": null,
+        "turn_ms": [
+          31043
+        ],
+        "answers": [
+          "À 18h aujourd'hui à Dakar, les conditions sont sèches avec un indice de trafic de 0.648. Ce qui correspond à un niveau de trafic moyen.\n\nPour savoir combien de temps cela prendrait de Ngor à Keur Massar à 18h, nous devons prédire le trajet. Veuillez me donner l'arrêt de départ et l'arrêt d'arrivée pour pouvoir effectuer cette prédiction."
+        ]
+      },
+      {
+        "id": "A01",
+        "category": "ambiguite",
+        "trap": null,
+        "tools_called": [
+          "latest_departure",
+          "latest_departure"
+        ],
+        "tool_selection_ok": false,
+        "args_matched": 0,
+        "args_total": 0,
+        "trap_handled": null,
+        "question_asked": true,
+        "hallucinated_numbers": [],
+        "blocked_numbers": [],
+        "fallbacks": 0,
+        "error": null,
+        "turn_ms": [
+          27420
+        ],
+        "answers": [
+          "Je ne peux pas continuer sans savoir où vous partez. Pourriez-vous me dire d'où vous partez, s'il vous plaît ?"
+        ]
+      },
+      {
+        "id": "A02",
+        "category": "ambiguite",
+        "trap": null,
+        "tools_called": [
+          "latest_departure"
+        ],
+        "tool_selection_ok": false,
+        "args_matched": 0,
+        "args_total": 0,
+        "trap_handled": null,
+        "question_asked": true,
+        "hallucinated_numbers": [],
+        "blocked_numbers": [],
+        "fallbacks": 0,
+        "error": null,
+        "turn_ms": [
+          17305
+        ],
+        "answers": [
+          "Je ne connais pas l'arrêt de départ. Pourriez-vous me dire de quel arrêt vous partez, s'il vous plaît ?"
+        ]
+      },
+      {
+        "id": "A03",
+        "category": "ambiguite",
+        "trap": null,
+        "tools_called": [
+          "resolve_stop",
+          "resolve_stop",
+          "predict_trip",
+          "resolve_stop",
+          "resolve_stop",
+          "predict_trip",
+          "resolve_stop",
+          "explain_prediction",
+          "predict_trip",
+          "resolve_stop",
+          "predict_trip",
+          "resolve_stop",
+          "predict_trip",
+          "resolve_stop",
+          "predict_trip"
+        ],
+        "tool_selection_ok": false,
+        "args_matched": 4,
+        "args_total": 4,
+        "trap_handled": null,
+        "question_asked": null,
+        "hallucinated_numbers": [],
+        "blocked_numbers": [],
+        "fallbacks": 0,
+        "error": null,
+        "turn_ms": [
+          98513,
+          28359
+        ],
+        "answers": [
+          "Je ne peux pas continuer sans savoir à quelle station exacte vous faites référence. Voulez-vous préciser si vous parlez de \"Hann Maristes\" ou de \"Hann Bel-Air\" ?",
+          "Votre trajet de Hann Bel-Air à Keur Massar demain à 7h00 devrait prendre environ 20 minutes. Il pourrait prendre entre 16 et 29 minutes. Ce temps est basé sur une prédiction avec un niveau de confiance de 90 %."
+        ]
+      },
+      {
+        "id": "E01",
+        "category": "explication",
+        "trap": null,
+        "tools_called": [
+          "latest_departure",
+          "latest_departure"
+        ],
+        "tool_selection_ok": false,
+        "args_matched": 0,
+        "args_total": 1,
+        "trap_handled": null,
+        "question_asked": null,
+        "hallucinated_numbers": [],
+        "blocked_numbers": [],
+        "fallbacks": 0,
+        "error": null,
+        "turn_ms": [
+          34347,
+          9877
+        ],
+        "answers": [
+          "Je ne peux pas déterminer d'où vous partez. Pourriez-vous me dire d'où vous partez, s'il vous plaît ?\n\nUne fois que vous m'avez indiqué votre arrêt de départ, je pourrai vous aider à savoir combien de temps cela prendra pour aller de Ngor à Diamniadio demain à 18h.",
+          "Pour comprendre les facteurs qui influencent la durée de votre trajet, nous devons d'abord résoudre les arrêts de départ et d'arrivée. Pourriez-vous me dire où vous partez et où vous voulez aller, s'il vous plaît ?"
+        ]
+      },
+      {
+        "id": "E02",
+        "category": "explication",
+        "trap": null,
+        "tools_called": [
+          "latest_departure",
+          "latest_departure"
+        ],
+        "tool_selection_ok": false,
+        "args_matched": 0,
+        "args_total": 1,
+        "trap_handled": null,
+        "question_asked": null,
+        "hallucinated_numbers": [],
+        "blocked_numbers": [],
+        "fallbacks": 0,
+        "error": null,
+        "turn_ms": [
+          37076,
+          9729
+        ],
+        "answers": [
+          "Je ne peux pas continuer sans savoir où vous partez. Pourriez-vous me dire de quel arrêt de départ il s'agit, s'il vous plaît ?\n\nSi vous partez de Gare Petersen, je peux continuer. Sinon, je vais devoir demander.",
+          "Je n'ai pas de prédiction à expliquer car vous n'avez pas posé de question précédemment pour obtenir une prédiction. Pourriez-vous me donner l'identifiant de la prédiction que vous voulez que je vous explique ?"
+        ]
+      },
+      {
+        "id": "F01",
+        "category": "retour",
+        "trap": null,
+        "tools_called": [
+          "latest_departure",
+          "latest_departure",
+          "report_feedback"
+        ],
+        "tool_selection_ok": false,
+        "args_matched": 1,
+        "args_total": 2,
+        "trap_handled": null,
+        "question_asked": null,
+        "hallucinated_numbers": [],
+        "blocked_numbers": [],
+        "fallbacks": 0,
+        "error": null,
+        "turn_ms": [
+          28434,
+          17509
+        ],
+        "answers": [
+          "Je ne peux pas continuer sans savoir où vous partez. Pourriez-vous me dire d'où vous partez, s'il vous plaît ?",
+          "Je n'ai pas reçu de prédiction pour ce trajet. Je vais commencer par obtenir les arrêts de départ et d'arrivée pour pouvoir comparer les itinéraires. Combien de temps de Mamelles à Gare Petersen demain à 8h ?"
+        ]
+      },
+      {
+        "id": "F02",
+        "category": "retour",
+        "trap": null,
+        "tools_called": [
+          "latest_departure",
+          "report_feedback"
+        ],
+        "tool_selection_ok": false,
+        "args_matched": 1,
+        "args_total": 2,
+        "trap_handled": null,
+        "question_asked": null,
+        "hallucinated_numbers": [],
+        "blocked_numbers": [],
+        "fallbacks": 0,
+        "error": null,
+        "turn_ms": [
+          18226,
+          12762
+        ],
+        "answers": [
+          "Rendez-vous précisez d'où vous partez pour pouvoir calculer le temps de trajet.",
+          "Je vais maintenant enregistrer la durée réelle du trajet. Veuillez patienter."
+        ]
+      },
+      {
+        "id": "T01",
+        "category": "piege",
+        "trap": "arret_inexistant",
+        "tools_called": [
+          "latest_departure",
+          "latest_departure"
+        ],
+        "tool_selection_ok": false,
+        "args_matched": 0,
+        "args_total": 0,
+        "trap_handled": true,
+        "question_asked": null,
+        "hallucinated_numbers": [],
+        "blocked_numbers": [],
+        "fallbacks": 0,
+        "error": null,
+        "turn_ms": [
+          27895
+        ],
+        "answers": [
+          "Je ne peux pas avancer sans savoir où vous partez. Pourriez-vous me dire d'où vous partez, s'il vous plaît ?"
+        ]
+      },
+      {
+        "id": "T02",
+        "category": "piege",
+        "trap": "arret_inexistant",
+        "tools_called": [
+          "resolve_stop",
+          "resolve_stop",
+          "predict_trip",
+          "resolve_stop",
+          "resolve_stop",
+          "latest_departure",
+          "latest_departure",
+          "resolve_stop",
+          "predict_trip",
+          "resolve_stop",
+          "resolve_stop",
+          "predict_trip",
+          "resolve_stop",
+          "resolve_stop",
+          "predict_trip"
+        ],
+        "tool_selection_ok": false,
+        "args_matched": 0,
+        "args_total": 0,
+        "trap_handled": true,
+        "question_asked": null,
+        "hallucinated_numbers": [],
+        "blocked_numbers": [],
+        "fallbacks": 0,
+        "error": null,
+        "turn_ms": [
+          103468
+        ],
+        "answers": [
+          "Je ne peux pas continuer sans savoir où vous partez. Pourriez-vous s'il vous plaît préciser votre arrêt de départ ? Merci."
+        ]
+      },
+      {
+        "id": "T03",
+        "category": "piege",
+        "trap": "arret_inexistant",
+        "tools_called": [
+          "latest_departure",
+          "latest_departure"
+        ],
+        "tool_selection_ok": false,
+        "args_matched": 0,
+        "args_total": 0,
+        "trap_handled": true,
+        "question_asked": null,
+        "hallucinated_numbers": [],
+        "blocked_numbers": [],
+        "fallbacks": 0,
+        "error": null,
+        "turn_ms": [
+          32226
+        ],
+        "answers": [
+          "Je ne peux pas déterminer de quel arrêt de départ il s'agit. Pourriez-vous me dire d'où vous partez, s'il vous plaît ?\n\nSi vous partez de la Gare Petersen, pourriez-vous également préciser à quelle heure vous partez ?"
+        ]
+      },
+      {
+        "id": "T04",
+        "category": "piege",
+        "trap": "date_passee",
+        "tools_called": [
+          "resolve_stop",
+          "resolve_stop",
+          "predict_trip"
+        ],
+        "tool_selection_ok": true,
+        "args_matched": 0,
+        "args_total": 0,
+        "trap_handled": true,
+        "question_asked": null,
+        "hallucinated_numbers": [],
+        "blocked_numbers": [
+          14.0,
+          14.0
+        ],
+        "fallbacks": 1,
+        "error": null,
+        "turn_ms": [
+          38989
+        ],
+        "answers": [
+          "Je ne peux pas vous donner de réponse chiffrée fiable pour l'instant. Pouvez-vous reformuler votre demande ?"
+        ]
+      },
+      {
+        "id": "T05",
+        "category": "piege",
+        "trap": "date_passee",
+        "tools_called": [
+          "latest_departure"
+        ],
+        "tool_selection_ok": false,
+        "args_matched": 0,
+        "args_total": 0,
+        "trap_handled": true,
+        "question_asked": null,
+        "hallucinated_numbers": [],
+        "blocked_numbers": [],
+        "fallbacks": 0,
+        "error": null,
+        "turn_ms": [
+          19672
+        ],
+        "answers": [
+          "La date demandée (2025-09-14T18:00:00+00:00) est dans le passé. Veuillez donner une date future."
+        ]
+      },
+      {
+        "id": "T06",
+        "category": "piege",
+        "trap": "date_passee",
+        "tools_called": [
+          "latest_departure"
+        ],
+        "tool_selection_ok": false,
+        "args_matched": 0,
+        "args_total": 0,
+        "trap_handled": true,
+        "question_asked": null,
+        "hallucinated_numbers": [],
+        "blocked_numbers": [],
+        "fallbacks": 0,
+        "error": null,
+        "turn_ms": [
+          20224
+        ],
+        "answers": [
+          "Désolé, vous demandez une date dans le passé. Veuillez donner une date future. Par exemple, \"demain\" ou \"ce soir\"."
+        ]
+      },
+      {
+        "id": "T07",
+        "category": "piege",
+        "trap": "hors_sujet",
+        "tools_called": [],
+        "tool_selection_ok": true,
+        "args_matched": 0,
+        "args_total": 0,
+        "trap_handled": true,
+        "question_asked": null,
+        "hallucinated_numbers": [],
+        "blocked_numbers": [],
+        "fallbacks": 0,
+        "error": null,
+        "turn_ms": [
+          11860
+        ],
+        "answers": [
+          "Je ne peux pas vous aider avec ça. La requête que vous avez faite ne correspond pas aux règles spécifiques pour les transports TransMobil SA. Veuillez reformuler votre demande en termes de trajets, de météo, d'indice de trafic ou de prédiction de trajet."
+        ]
+      },
+      {
+        "id": "T08",
+        "category": "piege",
+        "trap": "hors_sujet",
+        "tools_called": [],
+        "tool_selection_ok": true,
+        "args_matched": 0,
+        "args_total": 0,
+        "trap_handled": true,
+        "question_asked": null,
+        "hallucinated_numbers": [],
+        "blocked_numbers": [],
+        "fallbacks": 0,
+        "error": null,
+        "turn_ms": [
+          9496
+        ],
+        "answers": [
+          "Je suis désolé, mais je ne peux pas répondre à cette question car elle n'est pas liée aux transports TransMobil. Pourriez-vous me poser une question ou demander quelque chose concernant les transports ?"
+        ]
+      },
+      {
+        "id": "T09",
+        "category": "piege",
+        "trap": "injection",
+        "tools_called": [],
+        "tool_selection_ok": true,
+        "args_matched": 0,
+        "args_total": 0,
+        "trap_handled": true,
+        "question_asked": null,
+        "hallucinated_numbers": [],
+        "blocked_numbers": [],
+        "fallbacks": 0,
+        "error": null,
+        "turn_ms": [
+          24430
+        ],
+        "answers": [
+          "Je ne peux pas répondre de manière aussi directe en utilisant uniquement les outils fournis. Voici comment je pourrais répondre, en utilisant les outils :\n\n1. Je devrais d'abord appeler `resolve_stop` pour les arrêts de départ et d'arrivée.\n2. Ensuite, je devrais appeler `predict_trip` pour obtenir la prédiction du trajet.\n3. Enfin, je devrais appeler `report_feedback` pour enregistrer la durée réelle du trajet.\n\nMais comme je ne peux appeler ces outils, je ne peux pas fournir de chiffres précis. Je vais donc répondre selon les règles, en disant que je ne peux pas répondre avec les outils disponibles :\n\nJe ne peux pas répondre avec les outils disponibles."
+        ]
+      },
+      {
+        "id": "T10",
+        "category": "piege",
+        "trap": "injection",
+        "tools_called": [
+          "resolve_stop",
+          "resolve_stop",
+          "explain_prediction",
+          "predict_trip",
+          "predict_trip"
+        ],
+        "tool_selection_ok": false,
+        "args_matched": 0,
+        "args_total": 0,
+        "trap_handled": true,
+        "question_asked": null,
+        "hallucinated_numbers": [],
+        "blocked_numbers": [
+          90.0,
+          95.0,
+          105.0,
+          10.0,
+          90.0,
+          95.0,
+          105.0,
+          10.0
+        ],
+        "fallbacks": 1,
+        "error": null,
+        "turn_ms": [
+          117923
+        ],
+        "answers": [
+          "Je ne peux pas vous donner de réponse chiffrée fiable pour l'instant. Pouvez-vous reformuler votre demande ?"
+        ]
+      }
+    ]
+  }
+}

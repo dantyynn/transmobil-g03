@@ -1,0 +1,16 @@
+{
+  "providers": [
+    "api_model",
+    "ollama_model"
+  ],
+  "tool_selection_accuracy": {
+    "api_model": 0.0,
+    "ollama_model": 0.225
+  },
+  "argument_accuracy": {
+    "api_model": 0.0,
+    "ollama_model": 0.582
+  },
+  "hallucinated_numbers": 0,
+  "traps_handled": 10
+}
