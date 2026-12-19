@@ -37,7 +37,12 @@ TOOLS: dict[str, tuple[type[BaseModel], str]] = {
     ),
     "compare_routes": (
         CompareRoutesInput,
-        "Compare 2 à 3 itinéraires entre deux arrêts, classés par borne haute de l'intervalle.",
+        "Compare 2 \\u00e0 3 itin\\u00e9raires entre deux arr\\u00eats "
+        "d\\u00e9j\\u00e0 r\\u00e9solus. "
+        "Exige departure_ts : date et heure futures au format ISO 8601 avec fuseau horaire. "
+        "Si cette information manque, demande-la "
+        "\\u00e0 l\\u2019usager ; ne l\\u2019invente jamais. "
+        "Classe les itin\\u00e9raires par borne haute de l\\u2019intervalle.",
     ),
     "latest_departure": (
         LatestDepartureInput,

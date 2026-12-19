@@ -214,3 +214,56 @@ def test_step_limit_returns_fallback(max_steps):
     provider = ScriptedProvider([calls(call("1", "resolve_stop", query="Parcelles"))])
     agent = Agent(provider, ToolRegistry(FakeBackend(), clock=lambda: NOW), max_steps=max_steps)
     assert agent.run("Où est Parcelles ?").fallback_used
+
+
+@pytest.mark.parametrize(
+    ("message", "expected_query", "expected_fragments"),
+    [
+        (
+            "Trouve Gare Petersen.",
+            "Gare Petersen",
+            ["Gare Petersen"],
+        ),
+        (
+            "Trouve l'arr\u00eat March\u00e9.",
+            "March\u00e9",
+            ["March\u00e9 Kermel", "March\u00e9 Til\u00e8ne", "?"],
+        ),
+        (
+            "Recherche l'arr\u00eat A\u00e9roport Blaise Diagne.",
+            "A\u00e9roport Blaise Diagne",
+            ["aucun arr\u00eat"],
+        ),
+    ],
+)
+def test_explicit_stop_lookup_preflight(message, expected_query, expected_fragments):
+    agent, provider = make_agent([])
+
+    result = agent.run(message)
+
+    assert len(result.tool_calls) == 1
+    assert result.tool_calls[0]["name"] == "resolve_stop"
+    assert result.tool_calls[0]["arguments"]["query"] == expected_query
+    assert all(fragment in result.answer for fragment in expected_fragments)
+    assert provider.calls == []
+    assert result.fallback_used is False
+
+
+@pytest.mark.parametrize(
+    ("message", "expected"),
+    [
+        ("Trouve Gare Petersen.", "Gare Petersen"),
+        ("Trouve l'arr\u00eat March\u00e9.", "March\u00e9"),
+        (
+            "Recherche l'arr\u00eat A\u00e9roport Blaise Diagne.",
+            "A\u00e9roport Blaise Diagne",
+        ),
+        ("Cherche Parcelles", "Parcelles"),
+        ("Je vais au March\u00e9", None),
+        ("Bonjour, comment vas-tu ?", None),
+    ],
+)
+def test_explicit_stop_lookup_extraction(message, expected):
+    from transmobil.agent.agent import _explicit_stop_lookup
+
+    assert _explicit_stop_lookup(message) == expected

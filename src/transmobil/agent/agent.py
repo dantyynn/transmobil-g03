@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import time
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -37,6 +38,26 @@ def _find_prediction_ids(obj: Any, out: list[str]) -> None:
     elif isinstance(obj, list):
         for value in obj:
             _find_prediction_ids(value, out)
+
+
+def _explicit_stop_lookup(message: str) -> str | None:
+    match = re.match(
+        r"^\s*(?:trouve|cherche|recherche|localise)\s+"
+        r"(?:(?:moi|nous)\s+)?(.+?)\s*[.!?\u2026]*\s*$",
+        message,
+        flags=re.IGNORECASE,
+    )
+    if match is None:
+        return None
+
+    query = match.group(1).strip().rstrip(" \t.,!?;:")
+    query = re.sub(
+        r"^(?:l['\u2019]arr[e\u00ea]t|arr[e\u00ea]t)\s+",
+        "",
+        query,
+        flags=re.IGNORECASE,
+    )
+    return query or None
 
 
 class Agent:
@@ -152,6 +173,60 @@ class Agent:
         def finish(text: str, *, fallback: bool = False) -> AgentResult:
             self._messages.append({"role": "assistant", "content": text})
             return AgentResult(text, log, prediction_ids, blocked, fallback)
+
+        # Une recherche explicite est executee cote Python.
+        # La recherche ne depend pas de la decision du LLM.
+        lookup_query = _explicit_stop_lookup(user_message)
+        if lookup_query is not None:
+            lookup_call = ToolCall(
+                id=f"required-resolve-stop-{len(self._messages)}",
+                name="resolve_stop",
+                arguments={"query": lookup_query},
+            )
+            self._messages.append(
+                {
+                    "role": "assistant",
+                    "content": "",
+                    "tool_calls": [
+                        {
+                            "id": lookup_call.id,
+                            "name": lookup_call.name,
+                            "arguments": lookup_call.arguments,
+                        }
+                    ],
+                }
+            )
+
+            if self._handle_call(lookup_call, failures, log, prediction_ids):
+                return finish(ABORT, fallback=True)
+
+            result = self._tool_results[-1]
+            status = result.get("status") if isinstance(result, dict) else None
+            candidates = result.get("candidates", []) if isinstance(result, dict) else []
+            names = [
+                candidate["stop_name"]
+                for candidate in candidates
+                if isinstance(candidate, dict) and isinstance(candidate.get("stop_name"), str)
+            ]
+
+            if status == "resolved" and names:
+                return finish(f"J\u2019ai trouv\u00e9 l\u2019arr\u00eat {names[0]}.")
+            if status == "ambiguous" and names:
+                choices = " ou ".join(names)
+                return finish(
+                    f"Plusieurs arr\u00eats correspondent \u00e0 votre recherche : "
+                    f"{choices}. Lequel souhaitez-vous ?"
+                )
+            if status == "not_found":
+                return finish(
+                    "Je n\u2019ai trouv\u00e9 aucun arr\u00eat "
+                    "correspondant \u00e0 votre recherche."
+                )
+
+            return finish(
+                "Je n\u2019ai pas pu confirmer le r\u00e9sultat de cette recherche.",
+                fallback=True,
+            )
 
         for _ in range(self.max_steps):
             resp = self._ask()
