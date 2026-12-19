@@ -8,11 +8,11 @@ showErrorDetails = false
 gatherUsageStats = false
 
 [theme]
-base = "light"
-primaryColor = "#1757ac"
-backgroundColor = "#f6f7f9"
-secondaryBackgroundColor = "#ffffff"
-textColor = "#191919"
-borderColor = "#e3e6eb"
-baseRadius = "10px"
+base = "dark"
+primaryColor = "#3b8cff"
+backgroundColor = "#0a1020"
+secondaryBackgroundColor = "#141d31"
+textColor = "#e8edf6"
+borderColor = "#233049"
+baseRadius = "12px"
 font = "sans-serif"

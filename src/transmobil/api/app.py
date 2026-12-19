@@ -1,5 +1,5 @@
 """API FastAPI (EF4.1) : /predict, /routes, /latest_departure, /conditions, /explain, /feedback,
-/coverage, /chat, /health, /stops.
+/coverage, /chat, /health, /stops, /network.
 
 Lancement :  uvicorn transmobil.api.app:create_app --factory --port 8000
 Variables d'environnement : TRANSMOBIL_MODELS_DIR (models), TRANSMOBIL_DATA_DIR (data/raw),
@@ -242,6 +242,31 @@ def create_app(
             {"stop_id": sid, "stop_name": r["stop_name"], "commune": r["commune"]}
             for sid, r in network.stops.iterrows()
         ]
+
+    @app.get("/network")
+    def network_map():
+        """Géographie du réseau (carte du tableau de bord) : arrêts géolocalisés et tracés."""
+        has_xy = {"lat", "lon"} <= set(network.stops.columns)
+        return {
+            "stops": [
+                {
+                    "stop_id": sid,
+                    "stop_name": r["stop_name"],
+                    "commune": r["commune"],
+                    "lat": float(r["lat"]) if has_xy else None,
+                    "lon": float(r["lon"]) if has_xy else None,
+                }
+                for sid, r in network.stops.iterrows()
+            ],
+            "lines": [
+                {
+                    "line_id": lid,
+                    "mode": str(network.lines.loc[lid, "mode"]),
+                    "stops": seq,
+                }
+                for lid, seq in network.sequences.items()
+            ],
+        }
 
     @app.post("/predict", response_model=Prediction)
     def predict(q: PredictRequest):

@@ -149,6 +149,12 @@ def test_stops_and_coverage_series_by_group(client):
     assert client.get("/coverage", params={"by": "ligne"}).status_code == 422
 
 
+def test_network_geography(client):
+    net = client.get("/network").json()
+    assert len(net["stops"]) == 5 and net["stops"][0]["lat"] == 14.6
+    assert all(line["stops"] and line["mode"] for line in net["lines"])
+
+
 def test_replay_feeds_api_and_tracks_static_interval(client):
     from transmobil.replay import replay
 
