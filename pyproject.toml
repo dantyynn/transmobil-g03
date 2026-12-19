@@ -34,6 +34,7 @@ dev = [
     "pytest-cov>=6.0",
     "ruff>=0.9",
     "mypy>=1.13",
+    "mapie>=1.0",  # comparaison uniquement (EF2.5)
 ]
 
 [tool.setuptools.packages.find]
