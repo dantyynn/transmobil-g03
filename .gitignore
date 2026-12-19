@@ -40,3 +40,6 @@ build/
 
 # Donnees brutes du projet (non versionnees)
 data/raw/
+
+# Rapport : fichiers intermédiaires de build_pdf.py
+docs/rapport/_rapport.*
