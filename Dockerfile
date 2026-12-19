@@ -10,6 +10,7 @@ COPY config ./config
 COPY src ./src
 COPY docker ./docker
 COPY dashboard ./dashboard
+COPY .streamlit ./.streamlit
 COPY docs/best_params_lgbm.json ./docs/best_params_lgbm.json
 ENV PYTHONPATH=/app/src PYTHONUNBUFFERED=1
 EXPOSE 8000

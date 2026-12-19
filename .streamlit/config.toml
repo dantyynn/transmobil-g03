@@ -1,0 +1,18 @@
+# Thème de l'application TransMobil (tableau de bord Streamlit).
+[client]
+# Pas de bouton « Deploy » ni de menu développeur : l'usager ne voit que l'application.
+toolbarMode = "viewer"
+showErrorDetails = false
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+base = "light"
+primaryColor = "#1757ac"
+backgroundColor = "#f6f7f9"
+secondaryBackgroundColor = "#ffffff"
+textColor = "#191919"
+borderColor = "#e3e6eb"
+baseRadius = "10px"
+font = "sans-serif"
