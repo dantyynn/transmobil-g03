@@ -19,6 +19,8 @@
 
 - Vovk, V., Gammerman, A. et Shafer, G. (2005). *Algorithmic Learning in a Random World*.
   Springer. (Prédiction conforme, version Mondrian.)
+- Vovk, V. (2012). Conditional Validity of Inductive Conformal Predictors. *Proceedings of the
+  Asian Conference on Machine Learning*, PMLR 25, 475–490. (Loi Beta de la couverture, EF2.6.)
 - Lei, J., G'Sell, M., Rinaldo, A., Tibshirani, R. J. et Wasserman, L. (2018). Distribution-Free
   Predictive Inference for Regression. *Journal of the American Statistical Association*,
   113(523), 1094–1111. (Split conformal.)
