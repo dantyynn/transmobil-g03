@@ -444,6 +444,8 @@ def make_provider(name: str | None) -> LLMProvider:
             model=os.environ.get("OLLAMA_MODEL") or "qwen2.5:3b",
             base_url=os.environ.get("OLLAMA_HOST") or "http://localhost:11434",
             keep_alive=os.environ.get("OLLAMA_KEEP_ALIVE") or "1h",
+            # Sur processeur, un appel peut dépasser 60 s si la machine est chargée.
+            timeout=float(os.environ.get("OLLAMA_TIMEOUT") or 180),
         )
 
     raise ValueError(

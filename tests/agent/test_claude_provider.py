@@ -171,3 +171,10 @@ def test_make_provider_reads_ollama_settings_from_env(monkeypatch):
     assert provider.model == "llama3.2:3b"
     assert provider.base_url == "http://ollama:11434"
     assert provider.keep_alive == "30m"
+
+
+def test_ollama_timeout_defaults_to_180_and_reads_env(monkeypatch):
+    monkeypatch.delenv("OLLAMA_TIMEOUT", raising=False)
+    assert make_provider("ollama").timeout == 180
+    monkeypatch.setenv("OLLAMA_TIMEOUT", "90")
+    assert make_provider("ollama").timeout == 90
