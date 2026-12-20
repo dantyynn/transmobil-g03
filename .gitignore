@@ -48,3 +48,6 @@ docs/replay_trips.csv
 
 # Donnees locales (agent : journaux, bases)
 data/
+
+# Rapport : fichiers intermédiaires de build_pdf.py
+docs/rapport/_rapport.*
