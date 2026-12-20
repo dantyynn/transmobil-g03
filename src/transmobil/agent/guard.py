@@ -3,6 +3,7 @@ ou de la question de l'usager (exigence : « aucun chiffre qui ne provienne pas 
 
 from __future__ import annotations
 
+import math
 import re
 from typing import Any
 
@@ -40,7 +41,10 @@ def allowed_numbers(user_texts: list[str], tool_results: list[Any]) -> set[float
         _collect(result, raw)
     allowed: set[float] = set()
     for v in raw:
-        allowed.update({round(v, 2), float(round(v)), round(v, 1)})
+        # arrondi, troncature (31,61 -> « 31 min ») et entier supérieur restent sourcés
+        allowed.update(
+            {round(v, 2), float(round(v)), round(v, 1), float(math.floor(v)), float(math.ceil(v))}
+        )
         if 0.0 < v <= 1.0:  # 0,9 peut s'annoncer « 90 % »
             allowed.add(round(v * 100, 2))
     return allowed

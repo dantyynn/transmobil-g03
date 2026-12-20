@@ -69,6 +69,28 @@ def _explicit_stop_lookup(message: str) -> str | None:
     return query or None
 
 
+_ORIGIN_RE = re.compile(
+    r"\b(?:depuis\s+|(?:en\s+partant|au\s+d[ée]part|d[ée]part|je\s+pars|on\s+part)\s+"
+    r"(?:de\s+|du\s+|des\s+|d['\u2019]\s*))"
+    r"(?:(?:l['\u2019]arr[eê]t|arr[eê]t)\s+)?(?:(?:la|le|les)\s+|l['\u2019])?"
+    r"(?P<stop>[^,;:?!.\n]+?)"
+    r"(?=\s*(?:[,;:?!.\n]|$|\s(?:[àa]|au|aux|vers|pour|jusqu|demain|aujourd|ce\s|cet\s|cette\s"
+    r"|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|le\s+\d|\d)))",
+    flags=re.IGNORECASE,
+)
+
+
+def _origin_from_message(message: str) -> str | None:
+    """Arrêt de départ cité mot pour mot par l'usager (« en partant de X », « depuis X »,
+    « je pars de X »). Sert à compléter latest_departure quand le LLM oublie origin_stop :
+    l'argument vient du texte de l'usager, rien n'est inventé."""
+    match = _ORIGIN_RE.search(message)
+    if match is None:
+        return None
+    stop = match.group("stop").strip()
+    return stop if stop and not re.search(r"\d", stop) else None
+
+
 _WEEKDAYS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
 
 
@@ -151,6 +173,19 @@ class Agent:
     ) -> bool:
         """Exécute un appel, ajoute le résultat aux messages. Retourne True pour abandonner."""
         start = time.perf_counter()
+        args = call.arguments
+        if (
+            call.name == "latest_departure"
+            and isinstance(args, dict)
+            and not args.get("origin_stop")
+        ):
+            # Le LLM oublie parfois origin_stop alors que l'usager l'a donné : on le reprend
+            # tel quel dans le dernier message de l'usager qui cite un départ.
+            for text in reversed(self._user_texts):
+                origin = _origin_from_message(text)
+                if origin:
+                    call = ToolCall(call.id, call.name, {**args, "origin_stop": origin})
+                    break
         model: BaseModel | None
         model, error = self.registry.validate(call.name, call.arguments)
         result: dict[str, Any]

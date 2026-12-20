@@ -49,7 +49,7 @@ def test_compare_routes_ranked_by_upper_bound(backend):
 
 
 def test_latest_departure_needs_an_origin(client):  # noqa: F811
-    with pytest.raises(ToolError, match="départ inconnu"):
+    with pytest.raises(ToolError, match="origin_stop manquant"):
         ApiBackend(client).latest_departure("Parcelles", ARR, 0.05)
 
 

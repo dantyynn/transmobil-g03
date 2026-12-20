@@ -170,8 +170,9 @@ class ApiBackend:
         origin = self._stop_id(origin_stop) if origin_stop else self.last_origin
         if origin is None:
             raise ToolError(
-                "Arrêt de départ inconnu : demande à l'usager d'où il part, puis appelle "
-                "predict_trip ou compare_routes."
+                "origin_stop manquant. Si l'usager a déjà donné son arrêt de départ dans la "
+                "conversation, rappelle latest_departure avec origin_stop égal à cet arrêt. "
+                "Sinon seulement, demande-lui d'où il part."
             )
         if not 0.005 <= accepted_risk <= 0.25:
             raise ToolError("accepted_risk doit être compris entre 0,005 et 0,25.")

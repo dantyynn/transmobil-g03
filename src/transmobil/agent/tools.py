@@ -45,7 +45,8 @@ TOOLS: dict[str, tuple[type[BaseModel], str]] = {
     "latest_departure": (
         LatestDepartureInput,
         "Heure de départ maximale pour arriver à destination à l'heure souhaitée, avec un "
-        "risque de retard accepté (0,05 = 5 %). Donne origin_stop si l'usager a dit d'où il part.",
+        "risque de retard accepté (0,05 = 5 %). Renseigne toujours origin_stop avec l'arrêt de "
+        'départ cité par l\'usager (ex. « en partant de Pikine » -> origin_stop="Pikine").',
     ),
     "explain_prediction": (
         ExplainPredictionInput,

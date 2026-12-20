@@ -24,3 +24,10 @@ def test_probability_can_be_announced_as_percent():
 def test_digits_inside_iso_dates_are_allowed():
     allowed = allowed_numbers([], [{"latest_departure_ts": "2026-12-15T07:25:00+00:00"}])
     assert unsupported_numbers("Partez à 07:25 le 15/12.", allowed) == []
+
+
+def test_truncated_tool_value_is_allowed_but_invented_one_is_not():
+    allowed = allowed_numbers([], [{"predicted_duration_min": 31.61}])
+    assert unsupported_numbers("Comptez 31 minutes de trajet", allowed) == []
+    assert unsupported_numbers("Comptez 32 minutes de trajet", allowed) == []
+    assert unsupported_numbers("Comptez 35 minutes de trajet", allowed) == [35.0]

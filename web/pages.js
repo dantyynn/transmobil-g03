@@ -13,7 +13,7 @@
   const SUGS = [
     "Combien de temps de Gare Petersen à Keur Massar demain à 7h30 ?",
     "Quelle ligne prendre de Keur Massar à Diamniadio demain à 17h ?",
-    "Je dois être à la Place de l'Indépendance demain à 9h en partant de Guédiawaye Marché : je pars quand ?",
+    "Je dois être à Keur Massar demain à 9h en partant de Gare Petersen : je pars quand ?",
     "Quelles sont les conditions de circulation demain à 8h ?",
   ];
   const fmt = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
