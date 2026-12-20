@@ -83,5 +83,43 @@ dérive de la seule cible, que l'ACI corrige en service (section 7.4).
 
 ## 8.6 Échecs de l'agent
 
-*À compléter par B : analyse honnête des scénarios ratés (mauvais outil, mauvais argument, chiffre
-non sourcé, piège non détecté), par fournisseur.*
+Analyse des 33 scénarios ratés par Qwen 2.5 3B (évaluation de la section 7.5), puis des essais
+manuels faits dans l'application le 20/12. Cinq modes d'échec reviennent.
+
+1. **Étape `resolve_stop` sautée (cause principale).** Le modèle appelle directement
+   `predict_trip` avec les noms d'arrêts (P01, P04, P05, P10). Le pont résout lui-même les noms, donc
+   la réponse est souvent juste (3 ou 4 arguments sur 4), mais le scénario est compté faux, car
+   la règle 3 du prompt et le protocole exigent la résolution explicite. Nous avons gardé ce
+   protocole strict plutôt que d'appeler `resolve_stop` à la place du modèle, ce qui aurait gonflé
+   artificiellement son score.
+2. **Outil réflexe.** Le modèle s'accroche à un outil et l'utilise pour tout : `latest_departure`
+   pour une simple durée (P02, P03, E01, F01) ; et, après l'ajout au prompt d'une règle sur
+   `compare_routes`, `compare_routes` pour presque toutes les questions (essai intermédiaire du
+   20/12 : les 11 questions de durée traitées par `compare_routes`). Cette règle a été retirée ; une
+   indication d'usage dans la description de chaque outil, que le modèle suit mieux que le prompt,
+   l'a remplacée.
+3. **Argument oublié.** `latest_departure` appelé sans `origin_stop` alors que l'usager avait écrit
+   « en partant de Guédiawaye Marché ». Notre message d'erreur disait « demande à l'usager d'où il
+   part » et le modèle obéissait. Corrections : message d'erreur réécrit ; l'agent reprend l'arrêt
+   **mot pour mot** dans la question (« en partant de X », « depuis X ») ou parmi les arrêts résolus
+   dans le même tour. Rien n'est inventé : l'argument vient du texte de l'usager.
+4. **Nombres mal lus.** L'outil renvoyait 2,52 min ; le modèle a écrit « 2 minutes et 52 secondes ».
+   Le garde-fou a bloqué « 52 », à juste titre. Correction : les durées envoyées à l'agent sont
+   en minutes entières, borne basse vers le bas et borne haute vers le haut, ce qui conserve la
+   garantie. Le garde-fou accepte aussi les parties entières d'une valeur d'outil
+   (31,61 → « 31 min »), mais bloque toujours un nombre absent (« 35 min »).
+5. **Sortie mal formée.** Appel d'outil écrit en JSON dans le texte au lieu d'être émis, caractères
+   parasites, réponse vide. Corrections : l'adaptateur Ollama reconnaît un appel écrit en texte et
+   l'exécute ; une réponse vide déclenche une relance, puis la réponse de repli.
+
+**Limites matérielles.** Sur le processeur d'un portable, un appel au modèle prend 10 à 16 s ;
+un tour en demande 2 ou 3, plus un rechargement d'environ 40 s après 5 minutes d'inactivité.
+Réglages : `keep_alive` à 1 h et délai d'attente à 180 s. Lors d'un essai intermédiaire, deux
+scénarios ont échoué par délai dépassé parce que d'autres requêtes sollicitaient le modèle en
+même temps. L'évaluation finale a donc été relancée sans autre charge : aucune erreur.
+
+**Ce que montrent ces échecs.** Un modèle de 3 milliards de paramètres ne suffit pas pour un
+function calling fiable à 7 outils. En revanche, l'architecture tient : validation Pydantic, erreurs
+renvoyées au modèle, garde-fou numérique. Aucun de ces échecs n'a produit de chiffre faux pour
+l'usager. Le modèle API reste nécessaire pour atteindre le seuil de la grille ; c'est lui que nous
+recommandons pour la démonstration.

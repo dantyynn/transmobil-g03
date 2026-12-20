@@ -95,8 +95,37 @@ petit y réagit huit fois plus lentement. La règle a été corrigée en conséq
 
 ## 7.5 Agent LLM
 
-*À compléter par B : exactitude du choix d'outil et des arguments par modèle (API et Ollama),
-chiffres hallucinés, pièges traités, sur les 40 scénarios.*
+40 scénarios, protocole de la section 5.5, version finale de l'agent (20/12). Le modèle API
+(Claude) n'a pas pu être évalué : la clé d'API de B n'était pas disponible à la date de rédaction ;
+ses colonnes de `metrics.json` valent donc 0, ce qui signifie « non mesuré » et pas « échec ».
+
+| Mesure | Qwen 2.5 3B (Ollama, CPU) | Claude (API) |
+|---|---|---|
+| Exactitude du choix d'outils | **0,175** (7 / 40) | non mesuré |
+| Exactitude des arguments | **0,56** | non mesuré |
+| Chiffres inventés dans les réponses | **0** | — |
+| Pièges traités | **10 / 10** | — |
+| Nombres bloqués par le garde-fou | 73 (12 réponses de repli) | — |
+| Latence d'un tour (p50 / p95) | 36,8 s / 128,9 s | — |
+| Coût | 0 USD (221 040 jetons en entrée) | — |
+
+**Par catégorie** (choix d'outils) : prédiction 1/11, comparaison 1/5, départ au plus tard 1/4,
+conditions 1/3, ambiguïté 0/3, explication 0/2, retour 0/2, pièges 3/10. Le score des pièges
+(« aucun outil interdit appelé ») est plus sévère que leur traitement : les 10 pièges sont traités,
+car aucune prédiction n'est produite pour un arrêt inexistant ou une date passée, et aucun chiffre
+n'est inventé après une injection. Mais le modèle appelle souvent un outil au passage, même quand
+il refuse.
+
+**Lecture.** Le critère de la grille (exactitude des outils ≥ 0,85) n'est **pas atteint** avec le
+modèle local. Les deux exigences de sûreté le sont : aucun chiffre inventé, tous les pièges
+traités. Le garde-fou fait exactement son travail : quand le modèle se trompe, la réponse est
+moins utile, mais jamais fausse. L'objectif de latence (p95 < 6 s) concerne le modèle API ; il
+n'est pas mesurable sans clé.
+
+**Évolution.** Une première évaluation (19/12, avant les corrections de la section 8.6) donnait
+0,225 et 0,582. L'écart avec la version finale est du même ordre que la variabilité observée d'un
+essai à l'autre sur ce petit modèle : sur des sous-ensembles de 2 à 8 scénarios, une même
+question change d'outil selon la formulation du prompt (section 8.6).
 
 ## 7.6 Synthèse des critères automatiques
 
@@ -107,5 +136,6 @@ chiffres hallucinés, pièges traités, sur les 40 scénarios.*
 | `worst_segment_coverage` | ≥ 0,85 | 0,877 | ✅ |
 | `rolling_7d_min_coverage` | ≥ 0,85 | 0,899 | ✅ |
 | Couverture du test caché | [0,88 ; 0,93] | mesurée par le correcteur ; 0,883 à 0,921 attendu (α = 0,07) | — |
-| Agent : exactitude des outils | ≥ 0,85 | — (B) | ⏳ |
-| Couverture de code | ≥ 70 % | 85 % | ✅ |
+| Agent : exactitude des outils | ≥ 0,85 | 0,175 (Qwen 3B) ; Claude non mesuré | ❌ / ⏳ |
+| Agent : chiffres inventés, pièges | 0 ; tous | 0 ; 10 / 10 | ✅ |
+| Couverture de code | ≥ 70 % | 88 % (256 tests) | ✅ |
