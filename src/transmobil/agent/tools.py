@@ -33,11 +33,13 @@ TOOLS: dict[str, tuple[type[BaseModel], str]] = {
     "predict_trip": (
         PredictTripInput,
         "Prédit la durée d'un trajet : médiane et intervalle conforme au niveau de confiance "
-        "demandé, avec un identifiant de prédiction.",
+        "demandé, avec un identifiant de prédiction. Outil par défaut pour « combien de temps », "
+        "« j'arrive quand », « durée ».",
     ),
     "compare_routes": (
         CompareRoutesInput,
-        "Compare 2 à 3 itinéraires entre deux arrêts déjà résolus. "
+        "Compare 2 à 3 itinéraires entre deux arrêts déjà résolus, seulement quand l'usager "
+        "demande quelle ligne ou quel itinéraire choisir. "
         "Exige departure_ts : date et heure futures au format ISO 8601 avec fuseau horaire. "
         "Si cette information manque, demande-la à l'usager ; ne l'invente jamais. "
         "Classe les itinéraires par borne haute de l'intervalle.",

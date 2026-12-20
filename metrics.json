@@ -58,17 +58,17 @@
     ],
     "tool_selection_accuracy": {
       "api_model": 0.0,
-      "ollama_model": 0.225
+      "ollama_model": 0.175
     },
     "argument_accuracy": {
       "api_model": 0.0,
-      "ollama_model": 0.582
+      "ollama_model": 0.56
     },
     "hallucinated_numbers": 0,
     "traps_handled": 10
   },
   "tests": {
-    "passed": 255,
-    "total": 255
+    "passed": 256,
+    "total": 256
   }
 }
