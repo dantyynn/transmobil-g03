@@ -166,6 +166,8 @@ def test_make_provider_builds_claude_from_env(monkeypatch, name):
 def test_make_provider_reads_ollama_settings_from_env(monkeypatch):
     monkeypatch.setenv("OLLAMA_MODEL", "llama3.2:3b")
     monkeypatch.setenv("OLLAMA_HOST", "http://ollama:11434/")
+    monkeypatch.setenv("OLLAMA_KEEP_ALIVE", "30m")
     provider = make_provider("ollama")
     assert provider.model == "llama3.2:3b"
     assert provider.base_url == "http://ollama:11434"
+    assert provider.keep_alive == "30m"

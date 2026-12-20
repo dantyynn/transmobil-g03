@@ -71,6 +71,7 @@ class OllamaProvider:
         base_url: str = "http://localhost:11434",
         timeout: float = 60.0,
         temperature: float = 0.0,
+        keep_alive: str = "1h",
     ) -> None:
         if not model.strip():
             raise ValueError("Le nom du modèle Ollama ne peut pas être vide.")
@@ -83,6 +84,9 @@ class OllamaProvider:
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
         self.temperature = temperature
+        # Durée pendant laquelle Ollama garde le modèle chargé après une requête (défaut
+        # d'Ollama : 5 min). Évite de recharger le modèle (~40 s sur CPU) entre deux questions.
+        self.keep_alive = keep_alive
 
     @staticmethod
     def _convert_messages(
@@ -187,6 +191,7 @@ class OllamaProvider:
         payload: dict[str, Any] = {
             "model": self.model,
             "stream": False,
+            "keep_alive": self.keep_alive,
             "messages": self._convert_messages(messages),
             "options": {"temperature": self.temperature},
         }
@@ -406,6 +411,7 @@ def make_provider(name: str | None) -> LLMProvider:
         return OllamaProvider(
             model=os.environ.get("OLLAMA_MODEL") or "qwen2.5:3b",
             base_url=os.environ.get("OLLAMA_HOST") or "http://localhost:11434",
+            keep_alive=os.environ.get("OLLAMA_KEEP_ALIVE") or "1h",
         )
 
     raise ValueError(

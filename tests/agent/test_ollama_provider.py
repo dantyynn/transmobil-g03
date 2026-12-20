@@ -119,6 +119,7 @@ def test_complete_sends_request_and_parses_tool_call_and_usage():
     assert request.full_url == "http://localhost:11434/api/chat"
     assert payload["model"] == "qwen2.5:1.5b"
     assert payload["stream"] is False
+    assert payload["keep_alive"] == "1h"
     assert len(payload["tools"]) == 1
 
     assert isinstance(result.tool_calls[0], ToolCall)
