@@ -35,7 +35,7 @@ STOPS = pd.DataFrame(
 
 
 @pytest.fixture(scope="module")
-def client(tmp_path_factory):
+def api_dir(tmp_path_factory):
     tmp = tmp_path_factory.mktemp("api")
     LINES.to_csv(tmp / "lines.csv", index=False)
     STOPS.to_csv(tmp / "stops.csv", index=False)
@@ -49,6 +49,12 @@ def client(tmp_path_factory):
     split = temporal_split(trips)
     train(paths, ModelConfig.fast(), split=split)
     calibrate(paths, split=split)
+    return tmp, trips
+
+
+@pytest.fixture(scope="module")
+def client(api_dir):
+    tmp, trips = api_dir
     app = create_app(models_dir=tmp / "models", data_dir=tmp, db_path=tmp / "t.db", trips=trips)
     return TestClient(app)
 
@@ -153,6 +159,51 @@ def test_network_geography(client):
     net = client.get("/network").json()
     assert len(net["stops"]) == 5 and net["stops"][0]["lat"] == 14.6
     assert all(line["stops"] and line["mode"] for line in net["lines"])
+
+
+def test_journeys_direct_and_with_transfer(client):
+    r = client.post("/journeys", json=BODY)
+    assert r.status_code == 200, r.text
+    js = r.json()
+    assert [j["upper"] for j in js] == sorted(j["upper"] for j in js)
+    kinds = {j["kind"] for j in js}
+    assert "direct" in kinds
+    for j in js:
+        assert j["lower"] <= j["q50"] <= j["upper"]
+        if j["kind"] == "correspondance":
+            l1, l2 = j["legs"]
+            assert j["leg_confidence"] == 0.95 and l1["confidence"] == 0.95
+            assert l1["dest_stop"] == j["transfer_stop"] == l2["origin_stop"]
+            assert j["upper"] == round(l1["upper"] + l2["upper"] + j["transfer_wait_min"], 2)
+    assert client.post("/journeys", json={**BODY, "dest_stop": "S001"}).status_code == 422
+    assert client.post("/journeys", json={**BODY, "dest_stop": "S999"}).status_code == 404
+
+
+def test_journey_with_transfer_when_no_direct_line(api_dir, tmp_path):
+    tmp, _ = api_dir
+    STOPS.to_csv(tmp_path / "stops.csv", index=False)
+    LINES.assign(stop_sequence=["S001 > S002 > S003", "S003 > S004 > S005", "S002 > S005"]).to_csv(
+        tmp_path / "lines.csv", index=False
+    )
+    app = create_app(models_dir=tmp / "models", data_dir=tmp_path, db_path=tmp_path / "t.db")
+    c = TestClient(app)
+    js = c.post("/journeys", json={**BODY, "dest_stop": "S004"}).json()
+    assert js and all(j["kind"] == "correspondance" for j in js)
+    j = js[0]
+    l1, l2 = j["legs"]
+    assert (l1["line_id"], j["transfer_stop"], l2["line_id"]) == ("L01", "S003", "L05")
+    assert l2["departure_ts"] > l1["departure_ts"]
+    assert j["upper"] == round(l1["upper"] + l2["upper"] + j["transfer_wait_min"], 2)
+    assert c.post("/predict", json={**BODY, "dest_stop": "S004"}).status_code == 422
+
+
+def test_profile_and_aci_history(client):
+    prof = client.post("/profile", json=BODY).json()
+    pts = prof["points"]
+    assert len(pts) == 35 and pts[0]["departure_ts"].endswith("05:00:00")
+    assert all(p["lower"] <= p["q50"] <= p["upper"] for p in pts)
+    hist = client.get("/aci_history").json()
+    assert isinstance(hist, list)
 
 
 def test_replay_feeds_api_and_tracks_static_interval(client):

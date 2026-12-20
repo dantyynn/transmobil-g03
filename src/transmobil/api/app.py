@@ -1,5 +1,6 @@
 """API FastAPI (EF4.1) : /predict, /routes, /latest_departure, /conditions, /explain, /feedback,
-/coverage, /chat, /health, /stops, /network.
+/coverage, /chat, /health, /stops, /network, /journeys (correspondances), /profile,
+/aci_history. L'application web (dossier web/) est servie sur /app.
 
 Lancement :  uvicorn transmobil.api.app:create_app --factory --port 8000
 Variables d'environnement : TRANSMOBIL_MODELS_DIR (models), TRANSMOBIL_DATA_DIR (data/raw),
@@ -22,6 +23,8 @@ from typing import Literal
 
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from fastapi.testclient import TestClient
 from pydantic import BaseModel, Field
 
@@ -32,6 +35,7 @@ from transmobil.quantile.explain import Explainer
 
 from .agent_backend import ApiBackend
 from .db import Database
+from .journeys import TRANSFER_WAIT_MIN, combine, leg_confidence, transfer_candidates
 from .network import Network
 from .predictor import CorrectionInfinie, Predictor
 
@@ -89,6 +93,25 @@ class Prediction(BaseModel):
     upper: float
     empty_interval: bool = False
     method: str
+
+
+class Journey(BaseModel):
+    """Itinéraire direct (un tronçon) ou avec une correspondance (deux tronçons)."""
+
+    journey_id: str
+    kind: Literal["direct", "correspondance"]
+    departure_ts: datetime
+    confidence: float  # niveau garanti sur la durée totale
+    leg_confidence: float  # niveau de chaque tronçon (Bonferroni si correspondance)
+    lower: float
+    q50: float  # durée typique (somme des médianes + marge)
+    upper: float
+    transfer_stop: str | None = None
+    transfer_name: str | None = None
+    transfer_wait_min: float = 0.0
+    n_stops: int
+    distance_km: float
+    legs: list[Prediction]
 
 
 class FeedbackRequest(BaseModel):
@@ -262,6 +285,7 @@ def create_app(
                 {
                     "line_id": lid,
                     "mode": str(network.lines.loc[lid, "mode"]),
+                    "length_km": float(network.lines.loc[lid, "length_km"]),
                     "stops": seq,
                 }
                 for lid, seq in network.sequences.items()
@@ -354,6 +378,166 @@ def create_app(
         """Lignes directes classées par borne haute (la promesse la plus sûre d'abord)."""
         preds = predict_and_store(q, check_stops(q))
         return sorted(preds, key=lambda p: p.upper)[:3]
+
+    @app.post("/journeys", response_model=list[Journey])
+    def journeys(q: TripQuery):
+        """Itinéraires directs et avec une correspondance, classés par borne haute.
+
+        Correspondance : chaque tronçon au niveau 1 - α/2, bornes additionnées (Bonferroni,
+        voir journeys.py), plus une marge d'attente fixe. Le second tronçon part à l'heure
+        d'arrivée médiane du premier + la marge."""
+        for s_id in (q.origin_stop, q.dest_stop):
+            if not network.has_stop(s_id):
+                raise HTTPException(404, f"Arrêt inconnu : {s_id}")
+        if q.origin_stop == q.dest_stop:
+            raise HTTPException(422, "Départ et arrivée identiques")
+        dep = pd.Timestamp(q.departure_ts).tz_localize(None)
+        out: list[Journey] = []
+        direct = network.routes(q.origin_stop, q.dest_stop)
+        if direct:
+            for p in sorted(predict_and_store(q, direct), key=lambda p: p.upper)[:3]:
+                out.append(
+                    Journey(
+                        journey_id=p.prediction_id,
+                        kind="direct",
+                        departure_ts=p.departure_ts,
+                        confidence=q.confidence,
+                        leg_confidence=q.confidence,
+                        lower=p.lower,
+                        q50=p.q50,
+                        upper=p.upper,
+                        n_stops=p.n_stops,
+                        distance_km=p.distance_km,
+                        legs=[p],
+                    )
+                )
+        cands = transfer_candidates(network, q.origin_stop, q.dest_stop)
+        if cands:
+            lc = leg_confidence(q.confidence)
+            extra = (q.weather, q.event, q.traffic_index)
+            try:
+                rows1 = pd.concat(
+                    [
+                        predictor.build_row(q.origin_stop, c.transfer_stop, dep, c.first, *extra)
+                        for c in cands
+                    ],
+                    ignore_index=True,
+                )
+                r1 = predictor.predict_rows(rows1, lc)
+                dep2 = [
+                    (dep + pd.Timedelta(minutes=float(m) + TRANSFER_WAIT_MIN)).floor("min")
+                    for m in r1["q50"]
+                ]
+                rows2 = pd.concat(
+                    [
+                        predictor.build_row(c.transfer_stop, q.dest_stop, d2, c.second, *extra)
+                        for c, d2 in zip(cands, dep2, strict=True)
+                    ],
+                    ignore_index=True,
+                )
+                r2 = predictor.predict_rows(rows2, lc)
+            except CorrectionInfinie as exc:
+                raise HTTPException(422, str(exc)) from exc
+            ranked = sorted(
+                range(len(cands)),
+                key=lambda i: combine(
+                    r1["lower"][i], r1["upper"][i], r2["lower"][i], r2["upper"][i]
+                )[1],
+            )
+            for i in ranked[:3]:
+                c = cands[i]
+                q1 = q.model_copy(update={"dest_stop": c.transfer_stop, "confidence": lc})
+                q2 = q.model_copy(
+                    update={
+                        "origin_stop": c.transfer_stop,
+                        "departure_ts": dep2[i].to_pydatetime(),
+                        "confidence": lc,
+                    }
+                )
+                leg1 = predict_and_store(q1, [c.first])[0]
+                leg2 = predict_and_store(q2, [c.second])[0]
+                lo, hi = combine(leg1.lower, leg1.upper, leg2.lower, leg2.upper)
+                out.append(
+                    Journey(
+                        journey_id=f"{leg1.prediction_id}+{leg2.prediction_id}",
+                        kind="correspondance",
+                        departure_ts=leg1.departure_ts,
+                        confidence=q.confidence,
+                        leg_confidence=lc,
+                        lower=round(lo, 2),
+                        q50=round(leg1.q50 + leg2.q50 + TRANSFER_WAIT_MIN, 2),
+                        upper=round(hi, 2),
+                        transfer_stop=c.transfer_stop,
+                        transfer_name=network.stop_name(c.transfer_stop),
+                        transfer_wait_min=TRANSFER_WAIT_MIN,
+                        n_stops=leg1.n_stops + leg2.n_stops,
+                        distance_km=round(leg1.distance_km + leg2.distance_km, 3),
+                        legs=[leg1, leg2],
+                    )
+                )
+        if direct:  # une correspondance n'est proposée que si elle reste compétitive
+            best_direct = min(j.upper for j in out if j.kind == "direct")
+            out = [j for j in out if j.kind == "direct" or j.upper <= 1.25 * best_direct]
+        if not out:
+            raise HTTPException(
+                422,
+                f"Aucun itinéraire entre {q.origin_stop} et {q.dest_stop} "
+                "(ni direct, ni avec une correspondance)",
+            )
+        return sorted(out, key=lambda j: j.upper)[:5]
+
+    @app.post("/profile")
+    def profile(q: TripQuery):
+        """Intervalle selon l'heure de départ, de 5 h à 22 h par pas de 30 min, sur la
+        meilleure ligne directe à chaque heure (rien n'est enregistré)."""
+        routes_ = check_stops(q)
+        day = pd.Timestamp(q.departure_ts).tz_localize(None).normalize()
+        times = [day + pd.Timedelta(minutes=5 * 60 + 30 * k) for k in range(35)]
+        combos = [(t, r) for t in times for r in routes_]
+        rows = pd.concat(
+            [
+                predictor.build_row(
+                    q.origin_stop, q.dest_stop, t, r, q.weather, q.event, q.traffic_index
+                )
+                for t, r in combos
+            ],
+            ignore_index=True,
+        )
+        try:
+            res = predictor.predict_rows(rows, q.confidence)
+        except CorrectionInfinie as exc:
+            raise HTTPException(422, str(exc)) from exc
+        best: dict = {}
+        for (t, r), (_, x) in zip(combos, res.iterrows(), strict=True):
+            if t not in best or x["upper"] < best[t]["upper"]:
+                best[t] = {
+                    "departure_ts": t.isoformat(),
+                    "line_id": r.line_id,
+                    "mode": r.mode,
+                    **{k: round(float(x[k]), 2) for k in ("lower", "q50", "upper")},
+                }
+        return {"confidence": q.confidence, "points": [best[t] for t in times]}
+
+    @app.get("/aci_history")
+    def aci_history():
+        """Par jour (temps simulé du rejeu) : niveau α_t de l'ACI en fin de journée,
+        couverture du jour et nombre de retours."""
+        df = db.feedback_frame()
+        if df.empty:
+            return []
+        day = df["departure_ts"].dt.normalize()
+        g = df.groupby(day).agg(
+            alpha_t=("alpha_t_after", "last"), coverage=("covered", "mean"), n=("covered", "size")
+        )
+        return [
+            {
+                "day": d.date().isoformat(),
+                "alpha_t": round(float(r["alpha_t"]), 4),
+                "coverage": round(float(r["coverage"]), 4),
+                "n": int(r["n"]),
+            }
+            for d, r in g.iterrows()
+        ]
 
     @app.get("/explain/{prediction_id}")
     def explain(prediction_id: str):
@@ -529,5 +713,14 @@ def create_app(
             blocked_numbers=res.blocked_numbers,
             fallback_used=res.fallback_used,
         )
+
+    # -- application web (dossier web/ à la racine du dépôt, ou TRANSMOBIL_WEB_DIR) -------------
+    web_dir = Path(os.getenv("TRANSMOBIL_WEB_DIR", Path(__file__).resolve().parents[3] / "web"))
+    if (web_dir / "index.html").exists():
+        app.mount("/app", StaticFiles(directory=web_dir, html=True), name="web")
+
+        @app.get("/", include_in_schema=False)
+        def home():
+            return RedirectResponse("/app/")
 
     return app

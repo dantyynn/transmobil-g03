@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 import pandas as pd
 import pytest
 
-from test_api import client  # noqa: F401  (fixture : API sur un petit réseau factice)
+from test_api import api_dir, client  # noqa: F401  (fixtures : API sur un petit réseau factice)
 from transmobil.api.agent_backend import ApiBackend, ToolError
 
 DEP = datetime(2025, 9, 15, 7, 30, tzinfo=UTC)
