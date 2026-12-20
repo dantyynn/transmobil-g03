@@ -1,6 +1,6 @@
 # 7. Résultats
 
-*Rédaction : A (7.1 à 7.4) et B (7.5, agent). Chiffres de `metrics.json` et
+*Chiffres de `metrics.json` et
 `docs/metrics_details.json` ; validation = septembre 2025, ACI = flux simulé octobre–décembre.*
 
 ## 7.1 Modèles quantiles
@@ -96,7 +96,7 @@ petit y réagit huit fois plus lentement. La règle a été corrigée en conséq
 ## 7.5 Agent LLM
 
 40 scénarios, protocole de la section 5.5, version finale de l'agent (20/12). Le modèle API
-(Claude) n'a pas pu être évalué : la clé d'API de B n'était pas disponible à la date de rédaction ;
+(Claude) n'a pas pu être évalué : la clé d'API n'était pas disponible à la date de rédaction ;
 ses colonnes de `metrics.json` valent donc 0, ce qui signifie « non mesuré » et pas « échec ».
 
 | Mesure | Qwen 2.5 3B (Ollama, CPU) | Claude (API) |
