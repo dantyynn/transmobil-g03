@@ -66,3 +66,35 @@ def test_explicit_origin_from_llm_is_kept():
     )
     res = agent.run("Je pars de Parcelles pour Sandaga demain à 7h30")
     assert res.tool_calls[0]["arguments"]["origin_stop"] == "Gare Petersen"
+
+
+def test_origin_taken_from_other_stop_resolved_in_same_turn():
+    agent, _ = make_agent(
+        [
+            calls(
+                call("1", "resolve_stop", query="Parcelles"),
+                call("2", "resolve_stop", query="Sandaga"),
+            ),
+            calls(
+                call(
+                    "3",
+                    "latest_departure",
+                    destination="Sandaga",
+                    desired_arrival_ts=WHEN,
+                    accepted_risk=0.1,
+                )
+            ),
+            say("Partez à l'heure indiquée."),
+        ]
+    )
+    res = agent.run("De Parcelles à Sandaga, arrivée demain 7h30")
+    assert res.tool_calls[2]["arguments"]["origin_stop"] == "Parcelles"
+    assert res.tool_calls[2]["ok"] is True
+
+
+def test_empty_answer_gets_one_retry_then_fallback():
+    agent, _ = make_agent([say(""), say("Bonjour, que puis-je faire pour vous ?")])
+    assert agent.run("Bonjour").answer == "Bonjour, que puis-je faire pour vous ?"
+    agent, _ = make_agent([say(""), say("")])
+    res = agent.run("Bonjour")
+    assert res.fallback_used is True

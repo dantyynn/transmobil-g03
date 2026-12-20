@@ -25,6 +25,10 @@ Règles impératives :
     appelle les outils en parallèle dans la même réponse.
 13. Si l'usager donne la durée réelle d'un trajet prédit, appelle report_feedback avec
     l'identifiant de prédiction et la durée en minutes (1 h 05 -> 65).
+14. « Quelle ligne prendre », « quel itinéraire », « de X à Y à 17h » : l'heure est un départ,
+    appelle compare_routes. latest_departure sert seulement quand l'usager doit ARRIVER avant
+    une heure (« être à … à 9h », « arriver avant 9h »), avec origin_stop renseigné.
+15. Les durées des outils sont en minutes entières : écris-les telles quelles (« 3 min »).
 """
 
 CORRECTION = (
@@ -38,4 +42,8 @@ FALLBACK = (
 ABORT = (
     "Je n'arrive pas à transmettre correctement votre demande à nos outils. "
     "Pouvez-vous la reformuler avec plus de précisions (arrêts, date et heure) ?"
+)
+EMPTY_ANSWER = (
+    "[Contrôle automatique] Ta réponse est vide. Réponds à l'usager en quelques phrases à partir "
+    "des résultats d'outils ci-dessus, ou appelle l'outil adapté."
 )

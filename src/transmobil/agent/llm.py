@@ -60,6 +60,35 @@ class ScriptedProvider:
         return self._responses.pop(0)
 
 
+def _calls_written_as_text(text: str, tool_names: set[str]) -> tuple[str, list[ToolCall]]:
+    """Les petits modèles écrivent parfois l'appel d'outil dans le texte
+    (`{"name": "resolve_stop", "arguments": {...}}`) au lieu de l'émettre : on le récupère
+    comme un vrai appel. Le texte autour, qui n'est qu'un brouillon, est alors ignoré."""
+    decoder = json.JSONDecoder()
+    calls: list[ToolCall] = []
+    pos = 0
+    while (start := text.find("{", pos)) != -1:
+        try:
+            obj, end = decoder.raw_decode(text, start)
+        except json.JSONDecodeError:
+            pos = start + 1
+            continue
+        pos = end
+        if (
+            isinstance(obj, dict)
+            and obj.get("name") in tool_names
+            and isinstance(obj.get("arguments", {}), dict)
+        ):
+            calls.append(
+                ToolCall(
+                    id=f"ollama-text-call-{len(calls)}",
+                    name=obj["name"],
+                    arguments=obj.get("arguments", {}),
+                )
+            )
+    return ("", calls) if calls else (text, calls)
+
+
 class OllamaProvider:
     """Fournisseur local utilisant l'API /api/chat d'Ollama."""
 
@@ -248,6 +277,9 @@ class OllamaProvider:
                     arguments=arguments,
                 )
             )
+
+        if not calls and tools:
+            text, calls = _calls_written_as_text(text, {t["name"] for t in tools})
 
         usage = Usage(
             input_tokens=int(data.get("prompt_eval_count") or 0),

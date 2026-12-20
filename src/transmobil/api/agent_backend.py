@@ -14,6 +14,7 @@ des réponses avec `status_code` et `json()` : `httpx.Client(base_url=...)` en p
 from __future__ import annotations
 
 import difflib
+import math
 import unicodedata
 from datetime import UTC, datetime
 from typing import Any
@@ -39,6 +40,17 @@ def _local_iso(ts: datetime) -> str:
     if ts.tzinfo is not None:
         ts = ts.astimezone(UTC).replace(tzinfo=None)
     return ts.isoformat()
+
+
+def _minutes(lower: float, q50: float, upper: float) -> dict[str, int]:
+    """Durées en minutes entières pour l'agent : un petit modèle lit « 2,52 min » comme
+    « 2 min 52 s ». Borne basse vers le bas, borne haute vers le haut : l'intervalle annoncé
+    contient l'intervalle calculé, la couverture garantie est conservée."""
+    return {
+        "q50_min": round(q50),
+        "lower_bound_min": math.floor(lower),
+        "upper_bound_min": math.ceil(upper),
+    }
 
 
 class ApiBackend:
@@ -124,9 +136,7 @@ class ApiBackend:
         self.last_origin = o
         return {
             "prediction_id": p["prediction_id"],
-            "q50_min": p["q50"],
-            "lower_bound_min": p["lower"],
-            "upper_bound_min": p["upper"],
+            **_minutes(p["lower"], p["q50"], p["upper"]),
             "confidence_level": p["confidence"],
             "method": p["method"],
             "line_id": p["line_id"],
@@ -149,9 +159,7 @@ class ApiBackend:
                     "route_id": p["line_id"],
                     "mode": p["mode"],
                     "prediction_id": p["prediction_id"],
-                    "q50_min": p["q50"],
-                    "lower_bound_min": p["lower"],
-                    "upper_bound_min": p["upper"],
+                    **_minutes(p["lower"], p["q50"], p["upper"]),
                     "rank": i,
                 }
                 for i, p in enumerate(preds, start=1)
@@ -188,7 +196,7 @@ class ApiBackend:
         )
         return {
             "latest_departure_ts": r["latest_departure_ts"],
-            "predicted_duration_min": r["predicted_duration_min"],
+            "predicted_duration_min": math.ceil(r["predicted_duration_min"]),
             "selected_quantile": r["selected_quantile"],
             "accepted_risk": r["accepted_risk"],
             "line_id": r["line_id"],
@@ -199,7 +207,7 @@ class ApiBackend:
         e = self._call("get", f"/explain/{trip_id}")
         return {
             "prediction_id": e["prediction_id"],
-            "q50_min": e["q50"],
+            "q50_min": round(e["q50"]),
             "main_factors": [
                 {
                     "feature": f["facteur"],

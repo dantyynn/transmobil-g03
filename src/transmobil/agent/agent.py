@@ -15,7 +15,7 @@ from pydantic import BaseModel
 from transmobil.agent.backend import ToolError
 from transmobil.agent.guard import allowed_numbers, unsupported_numbers
 from transmobil.agent.llm import LLMProvider, LLMResponse, ToolCall
-from transmobil.agent.prompts import ABORT, CORRECTION, FALLBACK, SYSTEM_PROMPT
+from transmobil.agent.prompts import ABORT, CORRECTION, EMPTY_ANSWER, FALLBACK, SYSTEM_PROMPT
 from transmobil.agent.tools import ToolRegistry
 
 
@@ -89,6 +89,10 @@ def _origin_from_message(message: str) -> str | None:
         return None
     stop = match.group("stop").strip()
     return stop if stop and not re.search(r"\d", stop) else None
+
+
+def _norm_stop(text: str) -> str:
+    return " ".join(text.lower().split())
 
 
 _WEEKDAYS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
@@ -181,11 +185,20 @@ class Agent:
         ):
             # Le LLM oublie parfois origin_stop alors que l'usager l'a donné : on le reprend
             # tel quel dans le dernier message de l'usager qui cite un départ.
-            for text in reversed(self._user_texts):
-                origin = _origin_from_message(text)
-                if origin:
-                    call = ToolCall(call.id, call.name, {**args, "origin_stop": origin})
-                    break
+            origin = next(filter(None, map(_origin_from_message, reversed(self._user_texts))), None)
+            if origin is None:
+                # « de Keur Massar à Diamniadio » : l'autre arrêt résolu dans ce tour est le départ.
+                dest = _norm_stop(str(args.get("destination", "")))
+                others = {
+                    str(e["arguments"].get("query"))
+                    for e in log
+                    if e["name"] == "resolve_stop"
+                    and e["ok"]
+                    and _norm_stop(str(e["arguments"].get("query", ""))) not in ("", dest)
+                }
+                origin = others.pop() if len(others) == 1 else None
+            if origin:
+                call = ToolCall(call.id, call.name, {**args, "origin_stop": origin})
         model: BaseModel | None
         model, error = self.registry.validate(call.name, call.arguments)
         result: dict[str, Any]
@@ -232,6 +245,7 @@ class Agent:
         blocked: list[float] = []
         failures: dict[str, int] = {}
         corrected = False
+        nudged = False
 
         def finish(text: str, *, fallback: bool = False, raw: Any = None) -> AgentResult:
             message: dict[str, Any] = {"role": "assistant", "content": text}
@@ -317,6 +331,13 @@ class Agent:
                 continue
 
             text = (resp.text or "").strip()
+            if not text:
+                # Un petit modèle rend parfois un message vide après un outil : une relance.
+                if nudged:
+                    return finish(FALLBACK, fallback=True)
+                nudged = True
+                self._messages.append({"role": "user", "content": EMPTY_ANSWER})
+                continue
             bad = unsupported_numbers(text, self._allowed())
             if not bad:
                 return finish(text, raw=resp.raw)

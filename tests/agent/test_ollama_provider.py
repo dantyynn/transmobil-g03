@@ -194,3 +194,24 @@ def test_complete_converts_connection_error():
     ):
         with pytest.raises(RuntimeError, match="Impossible de joindre Ollama"):
             OllamaProvider().complete([{"role": "user", "content": "Bonjour"}], [])
+
+
+def test_tool_call_written_as_text_is_recovered():
+    from transmobil.agent.llm import _calls_written_as_text
+
+    text = (
+        "Une fois arrivé à Keur Massar\n"
+        '{"name": "resolve_stop", "arguments": {"query":"Keur Massar"}}\nRésolu.'
+    )
+    rest, found = _calls_written_as_text(text, {"resolve_stop"})
+    assert rest == ""
+    assert found[0].name == "resolve_stop"
+    assert found[0].arguments == {"query": "Keur Massar"}
+
+
+def test_plain_text_and_unknown_json_are_left_alone():
+    from transmobil.agent.llm import _calls_written_as_text
+
+    for text in ["Prenez la ligne L01.", 'Voir {"name": "autre", "arguments": {}}', "{pas du json"]:
+        rest, found = _calls_written_as_text(text, {"resolve_stop"})
+        assert rest == text and found == []

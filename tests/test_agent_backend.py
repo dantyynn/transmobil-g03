@@ -73,3 +73,11 @@ def test_service_errors_become_tool_errors(backend):
         backend.predict_trip("Tombouctou", "Parcelles", DEP, 0.9)
     with pytest.raises(ToolError, match="confidence_level"):
         backend.predict_trip("Plateau", "Parcelles", DEP, 0.999)
+
+
+def test_durations_are_whole_minutes_and_interval_is_not_narrowed():
+    from transmobil.api.agent_backend import _minutes
+
+    m = _minutes(1.21, 2.52, 4.37)
+    assert m == {"q50_min": 3, "lower_bound_min": 1, "upper_bound_min": 5}
+    assert all(isinstance(v, int) for v in m.values())
