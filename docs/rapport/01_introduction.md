@@ -1,7 +1,5 @@
 # 1. Introduction
 
-*Brouillon A, à relire par B.*
-
 ## 1.1 Contexte
 
 TransMobil SA exploite des lignes de bus, de BRT et de minibus à Dakar et dans sa banlieue. Elle

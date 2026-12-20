@@ -161,10 +161,23 @@ Chaque appel au LLM et chaque appel d'outil écrit une ligne JSON dans un journa
 non versionnés) :
 
 ```json
-{"ts": "...", "event": "llm", "provider": "claude", "latency_ms": 2140.3,
- "input_tokens": 3120, "output_tokens": 85, "tool_calls": ["resolve_stop", "resolve_stop"]}
-{"ts": "...", "event": "tool", "name": "predict_trip", "ok": true, "error": null, "latency_ms": 31.8}
+{"ts": "2026-12-20T15:40:10.63Z", "event": "llm", "provider": "ollama", "latency_ms": 14153.8,
+ "input_tokens": 1708, "output_tokens": 61, "tool_calls": ["compare_routes"]}
+{"ts": "2026-12-20T15:40:10.67Z", "event": "tool", "name": "compare_routes", "ok": false,
+ "error": "Arrêt ambigu : « Keur Mass » (Keur Massar, Keur Massar Arrêt 2). Demande à l'usager.",
+ "latency_ms": 36.8}
+{"ts": "2026-12-20T15:40:21.82Z", "event": "llm", "provider": "ollama", "latency_ms": 11144.3,
+ "input_tokens": 1818, "output_tokens": 57, "tool_calls": ["compare_routes"]}
+{"ts": "2026-12-20T15:40:21.88Z", "event": "tool", "name": "compare_routes", "ok": true,
+ "error": null, "latency_ms": 65.1}
+{"ts": "2026-12-20T15:40:41.56Z", "event": "llm", "provider": "ollama", "latency_ms": 19669.7,
+ "input_tokens": 2029, "output_tokens": 87, "tool_calls": []}
 ```
+
+Extrait réel de `/chat` (« Quelle ligne prendre de Keur Massar à Diamniadio demain à 17 h ? »).
+Le modèle local tronque un nom d'arrêt ; l'outil renvoie une erreur explicite ; le modèle corrige
+l'argument au tour suivant, puis rédige sa réponse. On y lit aussi le coût du modèle local : 45 s
+pour un tour de trois appels, l'API ne comptant que pour 0,1 s.
 
 Ces traces donnent la latence d'un tour (cible p95 < 6 s avec le modèle API), le nombre de
 jetons et donc le coût, et la suite exacte des appels d'un scénario raté, ce qui a servi à

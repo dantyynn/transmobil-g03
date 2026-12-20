@@ -42,7 +42,17 @@
 - Lundberg, S. M. et Lee, S.-I. (2017). A Unified Approach to Interpreting Model Predictions.
   *Advances in Neural Information Processing Systems* 30.
 
-*À compléter par B : références de l'agent (function calling, fournisseurs, Ollama).*
+**Agent et function calling**
+
+- Yao, S., Zhao, J., Yu, D., Du, N., Shafran, I., Narasimhan, K. et Cao, Y. (2023). ReAct:
+  Synergizing Reasoning and Acting in Language Models. *ICLR 2023*. arXiv:2210.03629.
+- Schick, T., Dwivedi-Yu, J., Dessì, R., Raileanu, R., Lomeli, M., Zettlemoyer, L., Cancedda, N.
+  et Scialom, T. (2023). Toolformer: Language Models Can Teach Themselves to Use Tools.
+  *Advances in Neural Information Processing Systems* 36. arXiv:2302.04761.
+- Qwen Team (2024). Qwen2.5 Technical Report. arXiv:2412.15115.
+- Anthropic. Documentation de l'API Claude, utilisation d'outils (*tool use*).
+  https://docs.anthropic.com
+- Ollama. Documentation de l'API REST (`/api/chat`, appels d'outils). https://github.com/ollama/ollama
 
 ## 11.2 Documents du projet
 

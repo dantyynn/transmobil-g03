@@ -1,8 +1,7 @@
 # 9. Journal des sprints
 
-*Brouillon A, à compléter par B. Synthèse des revues de sprint de `docs/sprints/` (une
-demi-page par sprint : fait, pas fait, obstacle, décision). S3 et S4 sont à finaliser le 18 et le
-21/12.*
+*Synthèse des revues de sprint de `docs/sprints/` (une demi-page par sprint : fait, pas fait,
+obstacle, décision).*
 
 ## 9.1 Vue d'ensemble
 
@@ -12,7 +11,7 @@ demi-page par sprint : fait, pas fait, obstacle, décision). S3 et S4 sont à fi
 | S1 Données et métriques | 9–11 déc. | 300 000 trajets, test anti-fuite, baselines | atteint le 15/12 (retard) |
 | S2 Quantiles et CQR | 12–15 déc. | 3 modèles comparés, CQR 0,88–0,92, agent sur 3 scénarios | modèles et CQR atteints ; agent non |
 | S3 Mondrian, ACI, API | 16–18 déc. | ACI tient la dérive, 7 outils et 5 routes testés, `predictions.csv` | ACI, API, 7 routes et pont vers l'agent atteints ; `predictions.csv` le 18/12 |
-| S4 Intégration et rendu | 19–21 déc. | `docker compose up`, 40 scénarios, rapport, vidéo, tag `v1.0` | Docker, rejeu, tableau de bord, rapport faits en avance ; agent (B) en cours |
+| S4 Intégration et rendu | 19–21 déc. | `docker compose up`, 40 scénarios, rapport, vidéo, tag `v1.0` | Docker, rejeu, tableau de bord, application web, 40 scénarios évalués (modèle local), rapport ; évaluation du modèle API en attente de clé |
 
 ## 9.2 S0 — Cadrage
 
@@ -82,7 +81,14 @@ demi-page par sprint : fait, pas fait, obstacle, décision). S3 et S4 sont à fi
 
 ## 9.7 Bilan de l'organisation
 
-Points identifiés : démarrage tardif dû au changement de
-binôme ; travail de A mené d'abord hors du dépôt, puis intégré par pull requests empilées ; deux
-implémentations conformes, utiles comme recoupement (mêmes chiffres split et CQR) mais coûteuses
-en temps.
+- **Démarrage tardif**, dû au changement de binôme : S0 et S1 ont fini avec 3 à 4 jours de
+  retard, rattrapés en S2 et S3 grâce au pipeline reproductible (`make all`).
+- **Travail de A mené d'abord hors du dépôt**, puis intégré par pull requests empilées : la
+  relecture croisée en a souffert, car des PR longues sont plus difficiles à relire.
+- **Deux implémentations conformes** (celle de A pour le service, celle de B en référence) : utiles
+  comme recoupement, puisqu'elles donnent les mêmes chiffres split et CQR, mais coûteuses en temps.
+- **Partie B reprise par A** le 19/12 faute de temps, en accord avec B (section 10) ; B relit et
+  doit pouvoir expliquer ce travail à l'oral.
+- **Leçon principale** : tester l'agent tôt avec le vrai modèle. Les échecs du modèle local
+  (section 8.6) ne sont apparus qu'aux essais réels du 20/12, alors que les tests avec un faux
+  fournisseur passaient tous.
