@@ -29,7 +29,7 @@ const LABEL = {
 const WEATHER_ICON = { sec: "☀️", pluie_legere: "🌦️", forte_pluie: "🌧️" };
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const badge = (lineId, mode) => `<span class="line-badge mode-${esc(mode)}">${esc(lineId)}</span>`;
-const BUS_SVG = '<svg viewBox="0 0 64 64"><path d="M18 40V22a6 6 0 0 1 6-6h16a6 6 0 0 1 6 6v18"/><circle cx="24" cy="44" r="4" fill="currentColor"/><circle cx="40" cy="44" r="4" fill="currentColor"/></svg>';
+const BUS_SVG = '<svg class="logo-glyph" viewBox="6 6 52 52"><path d="M17 20h30"/><path d="M32 20v12a13 13 0 0 0 13 13"/><circle cx="17" cy="20" r="1.2"/><circle class="stop" cx="46" cy="45" r="5.5"/></svg>';
 
 async function api(path, { method = "GET", body, timeout = 30000 } = {}) {
   const ctrl = new AbortController();
@@ -229,8 +229,18 @@ window.addEventListener("resize", () => {
   }, 200);
 });
 
+// Écran d'ouverture : visible au moins 1,6 s (le temps de l'animation du logo), puis fondu.
+const SPLASH_T0 = performance.now();
+function hideSplash() {
+  const sp = document.getElementById("splash");
+  if (!sp) return;
+  const wait = Math.max(0, 1600 - (performance.now() - SPLASH_T0));
+  setTimeout(() => { sp.classList.add("out"); setTimeout(() => sp.remove(), 600); }, wait);
+}
+
 async function boot() {
   const [h, n] = await Promise.all([api("/health"), api("/network")]);
+  hideSplash();
   const st = $("#status");
   if (!h.ok || !n.ok) {
     st.className = "status off";
