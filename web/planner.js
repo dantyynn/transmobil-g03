@@ -158,7 +158,7 @@
     });
     const up = points.map((p, i) => `${X(i)},${Y(p.upper)}`), lo = points.map((p, i) => `${X(i)},${Y(p.lower)}`).reverse();
     svgEl("polygon", { points: [...up, ...lo].join(" "), fill: cssVar("--accent"), "fill-opacity": 0.22, stroke: "none" }, svg);
-    svgEl("polyline", { points: points.map((p, i) => `${X(i)},${Y(p.q50)}`).join(" "), stroke: cssVar("--accent"), "stroke-width": 2, fill: "none" }, svg);
+    svgEl("polyline", { points: points.map((p, i) => `${X(i)},${Y(p.q50)}`).join(" "), stroke: cssVar("--accent-text"), "stroke-width": 2, fill: "none" }, svg);
     points.forEach((p, i) => {
       const d = new Date(p.departure_ts);
       if (d.getMinutes() === 0 && d.getHours() % 3 === 2) svgEl("text", { x: X(i), y: H - 6, "text-anchor": "middle" }, svg).textContent = `${d.getHours()} h`;

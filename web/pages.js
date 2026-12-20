@@ -213,7 +213,7 @@
     const draw = () => {
       if (series.length) lineChart($("#cov-chart"), series, { yMin: 0.8, yMax: 1, yFmt: (v) => pct(v, 0), refs: [{ y: 0.9, label: "objectif 90 %", color: cssVar("--muted") }, { y: 0.85, label: "alerte 85 %", color: cssVar("--crit") }] });
       if (hist.ok && hist.data.length) {
-        lineChart($("#aci-chart"), [{ name: "α_t", color: cssVar("--accent"), points: hist.data.map((d) => ({ x: new Date(d.day), y: d.alpha_t })) }],
+        lineChart($("#aci-chart"), [{ name: "α_t", color: cssVar("--accent-text"), points: hist.data.map((d) => ({ x: new Date(d.day), y: d.alpha_t })) }],
           { height: 220, yFmt: (v) => fr(v, 3), refs: [{ y: 0.1, label: "α cible 0,10", color: cssVar("--muted") }], area: true, endLabels: false });
       }
     };
