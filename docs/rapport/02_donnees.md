@@ -1,7 +1,5 @@
 # 2. Données
 
-*Rédaction : étudiant A.*
-
 ## 2.1 Jeu fourni
 
 Le jeu synthétique `transmobil_dataset` contient **223 871 trajets** de janvier à septembre 2025

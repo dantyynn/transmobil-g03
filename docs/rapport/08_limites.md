@@ -1,7 +1,5 @@
 # 8. Échecs, limites et pistes
 
-*Rédaction : A (8.1 à 8.5) et B (8.6, échecs de l'agent).*
-
 ## 8.1 Couverture conditionnelle : l'ACI global compense entre segments
 
 L'ACI corrige un niveau $\alpha_t$ **unique** pour tout le réseau. Sur le rejeu, la couverture

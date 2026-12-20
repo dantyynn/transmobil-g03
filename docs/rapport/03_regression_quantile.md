@@ -1,7 +1,5 @@
 # 3. Régression quantile
 
-*Rédaction : étudiant A.*
-
 ## 3.1 Perte pinball
 
 Un quantile conditionnel $q_\tau(x)$ est la valeur sous laquelle tombe une proportion $\tau$ des

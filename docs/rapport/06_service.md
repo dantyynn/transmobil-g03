@@ -1,7 +1,5 @@
 # 6. Service et supervision
 
-*Rédaction : étudiant A (sauf l'agent, chapitre 5).*
-
 ## 6.1 Architecture
 
 Le système sépare un **pipeline hors ligne** (entraînement, calibration, évaluation) d'un **service
@@ -12,7 +10,7 @@ remontée met à jour l'ACI.
 ```
  data/raw ──► features ──► 3 modèles quantiles ──► calibration conforme ──► models/*.joblib
  (parquet)   découpage      QuantReg, LightGBM,     split, CQR, Mondrian       metrics.json
-             temporel       QRF, tri des quantiles  (code de B)
+             temporel       QRF, tri des quantiles  (module conforme)
                                                           │
  Usager ◄──► tableau de bord ◄──► agent LLM ◄──► API FastAPI ◄──► SQLite
              Streamlit            7 outils       ACI en ligne     prédictions, retours, état ACI
@@ -25,14 +23,14 @@ remontée met à jour l'ACI.
 1. **train** : ajuste QuantReg, LightGBM (paramètres Optuna) et la QRF sur janvier–juillet, plus
    la baseline ; enregistre `models/quantile_models.joblib`.
 2. **calibrate** : prédit août, trie les quantiles, ajuste pour chaque modèle le split conformal,
-   la CQR et la CQR Mondrian (fonctions de B) ; choisit le modèle servi sur la pinball d'août.
+   la CQR et la CQR Mondrian (module `conformal`) ; choisit le modèle servi sur la pinball d'août.
 3. **evaluate** : calcule toutes les métriques sur septembre ; rejoue l'ACI sur le flux simulé
    octobre–décembre pour 5 valeurs de γ et retient γ par une règle fixée (section 4) ; lance les
    tests ; écrit `metrics.json` au schéma imposé et le détail dans `docs/metrics_details.json`.
 
-Le pont entre les modèles (tableaux numpy) et le code conforme de B (séquences Python, objets
+Le pont entre les modèles (tableaux numpy) et le module conforme (séquences Python, objets
 immuables) est `src/transmobil/intervals.py`. Il ne réimplémente rien : le split conformal y est
-obtenu en appliquant la CQR de B à l'intervalle dégénéré $[\hat q_{0{,}5}, \hat q_{0{,}5}]$, dont le
+obtenu en appliquant la CQR du module conforme à l'intervalle dégénéré $[\hat q_{0{,}5}, \hat q_{0{,}5}]$, dont le
 score $\max(\hat q_{0{,}5} - y,\, y - \hat q_{0{,}5})$ vaut exactement $|y - \hat q_{0{,}5}|$.
 
 **Recoupement.** Avant l'intégration, A disposait d'une implémentation indépendante de la CQR.
@@ -59,7 +57,7 @@ sur septembre sans sa cible : couverture 0,897, largeur 28,2 min, en 4 secondes.
 | `GET /explain/{id}` | 5 facteurs principaux de $\hat q_{0{,}5}$ | `explain_prediction` |
 | `POST /feedback` | durée réelle → mise à jour de l'ACI | `report_feedback` |
 | `GET /coverage` | couverture observée, glissante, par segment, alertes | |
-| `POST /chat` | dialogue avec l'agent (B) | |
+| `POST /chat` | dialogue avec l'agent (chapitre 5) | |
 | `GET /network` | arrêts (coordonnées) et lignes (mode, longueur, séquence) | |
 | `POST /journeys` | trajets directs et avec une correspondance (bonus, section 4.8) | |
 | `POST /profile` | borne haute du meilleur trajet direct de 5 h à 22 h, toutes les 30 min | |
@@ -82,12 +80,12 @@ $\alpha_t$ de l'ACI. À un autre niveau $c$, la correction est le score d'août 
 $\lceil (n+1)\,c \rceil$ : la garantie de la CQR vaut pour tout $\alpha$.
 
 **Conventions conformes.** Si ce rang dépasse $n$, la correction est $+\infty$, comme dans la
-calibration de B : l'API répond alors 422 plutôt que de plafonner l'intervalle en silence (cas
+calibration : l'API répond alors 422 plutôt que de plafonner l'intervalle en silence (cas
 impossible ici, il faudrait $\alpha < 1/(n+1) \approx 4 \cdot 10^{-5}$). Un intervalle **vide**
 (correction négative plus grande que la demi-largeur) est marqué `empty_interval` : il est affiché
 comme le point milieu, mais compte toujours comme un échec pour l'ACI et la couverture, même si la
 durée réelle tombe sur ce point (les durées sont arrondies au dixième de minute). Ces deux règles
-viennent de la relecture du pont par B.
+viennent de la relecture croisée du pont.
 
 **Départ au plus tard.** Pour un risque de retard $r$ accepté, la durée retenue est la borne haute
 de l'intervalle conforme au niveau $1 - 2r$ : le risque de la dépasser vaut environ $r$, et au plus
@@ -95,8 +93,8 @@ $2r$ (la garantie porte sur l'intervalle bilatéral). Comme la durée dépend de
 inconnue, l'API cherche le point fixe $d = a - \hat u(d)$ ($a$ : arrivée souhaitée, $\hat u$ :
 borne haute) sur chaque ligne directe, et garde le départ le plus tardif.
 
-**Pont vers l'agent.** L'agent de B appelle ses outils à travers une interface `Backend` ; la
-classe `ApiBackend` (A) l'implémente en appelant ces routes. L'agent n'a donc accès à aucun chiffre
+**Pont vers l'agent.** L'agent appelle ses outils à travers une interface `Backend` ; la
+classe `ApiBackend` l'implémente en appelant ces routes. L'agent n'a donc accès à aucun chiffre
 qui ne vienne de l'API ; une erreur HTTP lui est renvoyée comme erreur d'outil, pour qu'il se
 corrige ou interroge l'usager. Pour `latest_departure`, l'arrêt de départ est un argument
 facultatif (ajouté pendant l'évaluation de l'agent) ; s'il manque, le pont prend le dernier arrêt de
