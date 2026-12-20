@@ -10,7 +10,22 @@ requires-python = ">=3.12"
 dependencies = [
     "pydantic>=2.10,<3",
     "pandas>=2.2,<3",
-    "pyarrow>=18,<25",
+    "pyarrow>=18,<27",
+    "numpy>=2.0",
+    "scikit-learn>=1.5",
+    "statsmodels>=0.14",
+    "lightgbm>=4.0",
+    "quantile-forest>=1.3",
+    "optuna>=4.0",
+    "joblib>=1.4",
+    "pyyaml>=6.0",
+    "matplotlib>=3.8",
+    "fastapi>=0.110",
+    "uvicorn>=0.30",
+    "httpx>=0.27",
+    "streamlit>=1.40",
+    "altair>=5.0",
+    "anthropic>=2.0",
 ]
 
 [project.optional-dependencies]
@@ -19,6 +34,7 @@ dev = [
     "pytest-cov>=6.0",
     "ruff>=0.9",
     "mypy>=1.13",
+    "mapie>=1.0",  # comparaison uniquement (EF2.5)
 ]
 
 [tool.setuptools.packages.find]
@@ -40,3 +56,9 @@ select = ["E", "F", "I", "B", "UP"]
 [tool.ruff.format]
 quote-style = "double"
 indent-style = "space"
+
+[tool.mypy]
+python_version = "3.12"
+plugins = ["pydantic.mypy"]
+ignore_missing_imports = true
+warn_unused_ignores = true

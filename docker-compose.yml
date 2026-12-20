@@ -1,0 +1,49 @@
+# docker compose up : prépare les modèles (premier lancement : ~5 min), puis démarre l'API.
+services:
+  init:
+    build: .
+    command: ["sh", "docker/init.sh"]
+    volumes:
+      - ./data:/app/data
+      - ./models:/app/models
+      - ./docs:/app/docs
+      - ./metrics.json:/app/metrics.json
+
+  api:
+    build: .
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    ports:
+      - "8000:8000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      TRANSMOBIL_DB: data/transmobil.db
+      # Modèle local par défaut ; TRANSMOBIL_LLM_PROVIDER=claude dans .env pour le modèle API.
+      TRANSMOBIL_LLM_PROVIDER: ${TRANSMOBIL_LLM_PROVIDER:-ollama}
+      # Ollama tourne sur la machine hôte (modèle local de l'agent).
+      OLLAMA_HOST: http://host.docker.internal:11434
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./data:/app/data
+      - ./models:/app/models
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      retries: 5
+
+  dashboard:
+    build: .
+    depends_on:
+      api:
+        condition: service_healthy
+    command: ["python", "-m", "streamlit", "run", "dashboard/app.py", "--server.port", "8501",
+              "--server.address", "0.0.0.0", "--server.headless", "true",
+              "--browser.gatherUsageStats", "false"]
+    environment:
+      TRANSMOBIL_API_URL: http://api:8000
+    ports:
+      - "8501:8501"

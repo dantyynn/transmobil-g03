@@ -1,0 +1,100 @@
+# Simulateur TransMobil SA — paramètres du processus générateur.
+# Valeurs « estimées » : ajustées sur les trajets réels janvier-septembre 2025
+# (notebooks/fit_simulator.py ; régression quantile médiane sur log(durée), écarts-types
+# robustes 1,4826 x MAD). Valeurs « scénario » : choix de conception (dérive, tests de stress).
+
+seed: 2025
+start: "2025-01-01"
+end: "2025-12-31"            # inclus ; 365 jours x ~820 trajets = ~300 000 trajets
+use_calendar: true           # jours connus du calendrier fourni : météo et événement réels
+
+volume:                      # estimé : trajets par jour
+  weekday: 870
+  weekend: 694
+service_hours: [5, 22]       # dernier départ 22h59
+hour_weights: {5: 2.8, 6: 5.1, 7: 10.6, 8: 12.9, 9: 8.1, 10: 3.8, 11: 2.6, 12: 2.3, 13: 2.3,
+               14: 2.4, 15: 2.7, 16: 4.2, 17: 7.6, 18: 10.9, 19: 9.9, 20: 6.0, 21: 3.3, 22: 2.5}
+line_weights: {brt: 9.9, bus: 6.15, minibus: 6.2}     # part de chaque ligne selon son mode
+gap_weights: {1: 6.13, 2: 20.1, 3: 16.27, 4: 12.85, 5: 10.16, 6: 8.16, 7: 6.35, 8: 5.1,
+              9: 3.98, 10: 3.02, 11: 2.3, 12: 1.78, 13: 1.32, 14: 0.93, 15: 0.66, 16: 0.43,
+              17: 0.25, 18: 0.14, 19: 0.06, 20: 0.01}  # nombre d'inter-arrêts parcourus
+segment_length_sd: 0.25      # dispersion (log) de la longueur des inter-arrêts d'une ligne
+
+# Météo des jours hors calendrier (probabilités par mois) — scénario
+weather_by_month:
+  default: {sec: 0.97, pluie_legere: 0.03, forte_pluie: 0.0}
+  7:  {sec: 0.55, pluie_legere: 0.26, forte_pluie: 0.19}
+  8:  {sec: 0.68, pluie_legere: 0.29, forte_pluie: 0.03}
+  9:  {sec: 0.73, pluie_legere: 0.20, forte_pluie: 0.07}
+  10: {sec: 0.75, pluie_legere: 0.18, forte_pluie: 0.07}   # fin de l'hivernage
+
+# Événements hors calendrier — scénario
+events:
+  market_weekday: 6          # marché le dimanche
+  matches_per_month: 1.3
+  religious_dates: ["2025-12-25"]
+
+# Indice de trafic = base + heure + météo + événement + week-end + N(0, sd), borné à [0, 1] (estimé)
+traffic:
+  base: 0.223                # jour de semaine, 5h, temps sec
+  hour: {5: 0.0, 6: 0.167, 7: 0.429, 8: 0.391, 9: 0.121, 10: -0.012, 11: -0.033, 12: -0.034,
+         13: -0.035, 14: -0.031, 15: -0.008, 16: 0.104, 17: 0.313, 18: 0.419, 19: 0.273,
+         20: 0.074, 21: -0.014, 22: -0.033}
+  weather: {sec: 0.0, pluie_legere: 0.081, forte_pluie: 0.202}
+  event: {aucun: 0.0, marche: 0.101, match: 0.149, fete_religieuse: -0.096}
+  weekend: -0.158
+  noise_sd: 0.10
+  missing_prob: {sec: 0.04, pluie_legere: 0.15, forte_pluie: 0.365}   # capteurs noyés sous la pluie
+
+# log(durée) = intercept + ligne + b_dist*log(distance) + b_stops*n_stops + b_traffic*trafic
+#              + météo + événement + b_driver*ancienneté + b_vehicle*âge + bruit   (estimé)
+duration:
+  intercept: 1.016           # ligne L01, temps sec, aucun événement
+  line: {L01: 0.0, L02: -0.0895, L03: 0.5542, L04: 0.4794, L05: 0.576, L06: 0.5769,
+         L07: 0.6102, L08: 0.5415, L09: 0.6605, L10: 0.5661, L11: 0.6973, L12: 0.4685,
+         L13: 0.5448, L14: 0.556, L15: 0.4471}
+  mode: {brt: -0.045, bus: 0.582, minibus: 0.516}   # ligne inconnue (ex. nouvelle ligne) : moyenne du mode
+  log_distance: 0.9329
+  n_stops: 0.0117
+  traffic: 0.5991
+  weather: {sec: 0.0, pluie_legere: 0.0693, forte_pluie: 0.1601}
+  event: {aucun: 0.0, marche: 0.0, match: 0.0, fete_religieuse: -0.0325}
+  driver_experience: -0.0026
+  vehicle_age: 0.0
+  # bruit hétéroscédastique : sd = base(mode) x facteur(pointe) x facteur(météo)
+  noise_sd: {brt: 0.104, bus: 0.177, minibus: 0.273}
+  peak_hours: [7, 8, 17, 18, 19]
+  peak_factor: 1.62
+  weather_factor: {sec: 1.0, pluie_legere: 1.24, forte_pluie: 1.78}
+  breakdown_prob: 0.015      # queue droite : pannes et déviations
+  breakdown_mult: [2.0, 4.0]
+
+drivers: {gamma_shape: 2.25, gamma_scale: 2.93, max: 35.0}
+vehicles: {max_age: 18.0}
+
+# Dérive (scénario du cahier des charges) : à partir d'octobre, une nouvelle ligne BRT reprend
+# le tracé d'une ligne de bus ; les 3 lignes qui partagent le plus d'arrêts avec ce tracé
+# deviennent 20 % plus rapides et plus variables.
+drift:
+  enabled: true
+  start: "2025-10-01"
+  new_line: {line_id: L16, mode: brt, copy_route_of: L05}
+  n_competitors: 3
+  duration_mult: 0.80
+  noise_mult: 1.5
+
+# Scénarios de stress (T05), activés à la demande : --scenario <nom>
+scenarios:
+  pluie_extreme:
+    days: ["2025-10-06", "2025-10-07", "2025-10-08"]
+    weather: forte_pluie
+    traffic_add: 0.15
+    noise_mult: 1.3
+  greve:
+    days: ["2025-11-12", "2025-11-13"]
+    volume_mult: 0.6
+    traffic_add: 0.25
+    duration_mult: 1.25
+    noise_mult: 1.3
+  sans_derive:
+    disable_drift: true

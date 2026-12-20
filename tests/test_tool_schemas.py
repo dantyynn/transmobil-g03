@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from schemas.tools import (
+from transmobil.agent.schemas import (
     CompareRoutesInput,
     ExplainPredictionInput,
     GetConditionsInput,

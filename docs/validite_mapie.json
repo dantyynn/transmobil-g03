@@ -1,0 +1,56 @@
+{
+  "model": "quantreg",
+  "alpha": 0.1,
+  "validity": {
+    "500": {
+      "n_cal": 500,
+      "n_test": 24540,
+      "n_draws": 100,
+      "beta": {
+        "a": 451.0,
+        "b": 50.0,
+        "mean": 0.9001996007984032,
+        "sd": 0.013377768881268464
+      },
+      "observed_mean": 0.8989237978810105,
+      "observed_sd": 0.014154298318329317,
+      "expected_sd_with_test_noise": 0.013513906664108719,
+      "share_below_1_minus_alpha": 0.5,
+      "ks_statistic": 0.07528020868009688,
+      "ks_pvalue": 0.5956580727307168
+    },
+    "2000": {
+      "n_cal": 2000,
+      "n_test": 23040,
+      "n_draws": 100,
+      "beta": {
+        "a": 1801.0,
+        "b": 200.0,
+        "mean": 0.9000499750124937,
+        "sd": 0.006703362862965049
+      },
+      "observed_mean": 0.8991393229166665,
+      "observed_sd": 0.0062618564878274266,
+      "expected_sd_with_test_noise": 0.006988532630008326,
+      "share_below_1_minus_alpha": 0.57,
+      "ks_statistic": 0.1352533635682458,
+      "ks_pvalue": 0.04674968537563007
+    }
+  },
+  "mapie": {
+    "split": {
+      "ours_coverage": 0.8990509059534081,
+      "mapie_coverage": 0.8990509059534081,
+      "ours_qhat": 16.300480453714123,
+      "mapie_mean_width": 32.600960907428245,
+      "gap_points": 0.0
+    },
+    "cqr": {
+      "ours_coverage": 0.8954763959078023,
+      "mapie_coverage": 0.8954763959078023,
+      "ours_qhat": -0.008762423223075189,
+      "mapie_mean_width": 28.105346567150427,
+      "gap_points": 0.0
+    }
+  }
+}
