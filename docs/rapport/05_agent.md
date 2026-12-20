@@ -78,8 +78,9 @@ garde-fou (`guard.py`) le vérifie **mécaniquement** sur chaque réponse finale
 
 1. on extrait tous les nombres de la réponse (marqueurs de liste « 1. » exclus) ;
 2. on construit l'ensemble des nombres autorisés : ceux des messages de l'usager et ceux de tous
-   les résultats d'outils de la conversation, avec leurs arrondis à l'unité et au dixième, et
-   leurs pourcentages (0,9 peut s'écrire « 90 % ») ;
+   les résultats d'outils de la conversation, avec leurs arrondis à l'unité et au dixième, leurs
+   parties entières inférieure et supérieure (31,61 min peut s'écrire « 31 min » ou « 32 min »,
+   jamais « 35 min ») et leurs pourcentages (0,9 peut s'écrire « 90 % ») ;
 3. si un nombre de la réponse n'est pas autorisé, la réponse est rejetée et le LLM reçoit un
    message de contrôle qui liste les chiffres non sourcés ; au second échec, l'agent renvoie une
    réponse de repli **sans aucun chiffre**.
@@ -104,7 +105,7 @@ format vers son API ; la boucle, les outils et le garde-fou ne changent pas.
 |---|---|---|
 | Classe | `ClaudeProvider` (SDK officiel `anthropic`) | `OllamaProvider` (API HTTP `/api/chat`) |
 | Modèle par défaut | Claude Opus 5.5, effort `low` | Qwen 2.5 3B (`qwen2.5:3b`) |
-| Configuration | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | `OLLAMA_HOST`, `OLLAMA_MODEL` |
+| Configuration | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | `OLLAMA_HOST`, `OLLAMA_MODEL`, `OLLAMA_KEEP_ALIVE` (1 h par défaut : le modèle reste chargé entre deux questions) |
 | Coût | payant (estimation en 7.5) | gratuit, CPU portable, sans GPU |
 
 Le fournisseur servi par `/chat` est choisi par `TRANSMOBIL_LLM_PROVIDER` (`claude` ou

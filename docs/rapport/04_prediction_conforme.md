@@ -176,3 +176,36 @@ Les deux implémentations donnent des intervalles identiques au trajet près : M
 quantile des scores au niveau $(1-\alpha)(1 + 1/n)$, arrondi à l'observation supérieure, ce qui
 désigne le même rang $\lceil (n+1)(1-\alpha) \rceil$ que notre formule. L'exigence (écart < 0,5 point) est satisfaite. Un test le vérifie sur données
 synthétiques (`tests/conformal/test_validity.py`).
+
+## 4.8 Bonus : intervalles multi-segments (trajet avec correspondance)
+
+Quand aucune ligne directe ne relie deux arrêts, l'application propose des trajets en deux
+tronçons : ligne A jusqu'à un arrêt commun, puis ligne B. Il faut propager l'incertitude des deux
+tronçons sans perdre la garantie de couverture.
+
+**Construction.** Chaque tronçon $k \in \{1, 2\}$ reçoit un intervalle conforme $[\ell_k, u_k]$
+au niveau $1 - \alpha/2$ (CQR, même modèle que pour un trajet direct). Le second tronçon part à
+$t_0 + \hat q_{0{,}5,1} + w$, où $w = 5$ min est une marge d'attente fixe à la correspondance.
+L'intervalle du trajet complet est
+
+$$C = [\,\ell_1 + \ell_2 + w\;;\; u_1 + u_2 + w\,].$$
+
+**Garantie.** Si $D_1 \in [\ell_1, u_1]$ et $D_2 \in [\ell_2, u_2]$, alors $D_1 + D_2 + w \in C$.
+Par l'inégalité de Bonferroni (borne de l'union),
+
+$$P(D_1 + D_2 + w \notin C) \le P(D_1 \notin [\ell_1,u_1]) + P(D_2 \notin [\ell_2,u_2]) \le \tfrac{\alpha}{2} + \tfrac{\alpha}{2} = \alpha.$$
+
+La borne ne suppose **pas** l'indépendance des tronçons : elle reste vraie si un embouteillage
+ralentit les deux à la fois, cas fréquent à Dakar. Elle suppose que l'attente réelle ne dépasse pas
+$w$ : c'est une limite (section 8), car l'attente dépend des fréquences, absentes des données.
+
+**Prix.** Chaque tronçon est calibré plus haut (95 % au lieu de 90 %), donc l'intervalle global est
+conservateur : sa couverture réelle dépasse souvent 90 %. Additionner deux intervalles à 90 % serait
+faux : la garantie tomberait à 80 %.
+
+**Vérification.** `tests/test_journeys.py` contrôle le niveau par tronçon, l'addition des bornes, le
+choix de l'arrêt de correspondance (celui qui minimise le nombre total d'arrêts) et, par simulation
+Monte-Carlo de deux tronçons **corrélés**, que la couverture du trajet complet reste $\ge 1-\alpha$.
+Les trajets avec correspondance sont servis par `POST /journeys` (section 6.3) ; quand une ligne
+directe existe, une correspondance n'est proposée que si sa borne haute ne dépasse pas 1,25 fois
+celle du meilleur trajet direct.

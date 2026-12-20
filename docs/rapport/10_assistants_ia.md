@@ -1,7 +1,7 @@
 # 10. Déclaration des assistants IA
 
 *Exigée par le cahier des charges (« les assistants IA de code sont autorisés mais déclarés dans
-le rapport »). Partie A rédigée ; partie B à compléter par B.*
+le rapport »).*
 
 ## 10.1 Étudiant A — Danty Thiane NDOUR
 
@@ -34,7 +34,15 @@ rendue lors de l'oral individuel.
 
 ## 10.2 Étudiant B — Mouhamadou Gueram DIAGNE
 
-*À compléter par B : outils utilisés, usages, vérification.*
+Le code de B présent au 18/12 (calibration conforme T14, T16, T17 ; schémas des outils T04 ;
+squelette d'agent T15 ; fournisseur Ollama) a été écrit par B. La fin de sa partie a été reprise
+par A avec Claude Code, en accord avec B (section 10.1) : ces commits portent la mention
+`Co-Authored-By: Claude` et sont signés par A dans l'historique.
+
+Le 20/12, A a aussi fait, avec Claude Code : la fiche de lecture ACI (T02 de B), relue par le
+binôme ; les corrections de robustesse de l'agent face au modèle local (section 8.6) ;
+l'évaluation des 40 scénarios avec Ollama. B relit ce travail et doit pouvoir l'expliquer à l'oral,
+comme l'exige le cahier des charges.
 
 ## 10.3 LLM utilisés par le produit
 

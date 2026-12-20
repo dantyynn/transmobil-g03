@@ -71,13 +71,18 @@ demi-page par sprint : fait, pas fait, obstacle, décision). S3 et S4 sont à fi
 
 - **Fait en avance (A)** : simulateur et scénarios de stress, rejeu octobre–décembre dans l'API,
   Docker Compose (init, API, tableau de bord), tableau de bord (prédiction, couverture, alerte).
-- **Reste (B, puis A + B)** : fournisseurs LLM (API et Ollama), 40 scénarios et leur évaluation,
-  route `/chat` et onglet chat ; relectures et fusion des PR ; vidéo ; tag `v1.0` après
-  `predictions.csv`. Les 19–21/12 sont réservés à la préparation de la soutenance.
+- **Fait (19–20/12)** : fournisseurs LLM (Claude et Ollama), 40 scénarios et leur évaluation, route
+  `/chat` et onglet chat, fiche ACI (partie B reprise par A, section 10) ; application web servie
+  par l'API et bonus des intervalles multi-segments (section 4.8) ; corrections de l'agent après
+  des essais réels avec le modèle local (section 8.6).
+- **Obstacle** : le modèle local Qwen 2.5 3B, sur processeur, est lent (10 à 15 s par appel) et
+  choisit mal ses outils ; l'évaluation avec Claude dépend d'une clé d'API de B.
+- **Reste (A + B)** : évaluation avec Claude, relectures et fusion des PR dans `main`, vidéo,
+  tag `v1.0`.
 
 ## 9.7 Bilan de l'organisation
 
-*À rédiger ensemble le 21/12.* Points déjà identifiés : démarrage tardif dû au changement de
+Points identifiés : démarrage tardif dû au changement de
 binôme ; travail de A mené d'abord hors du dépôt, puis intégré par pull requests empilées ; deux
 implémentations conformes, utiles comme recoupement (mêmes chiffres split et CQR) mais coûteuses
 en temps.

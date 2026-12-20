@@ -66,3 +66,7 @@ Le cahier des charges demande de justifier toute bibliothèque absente de sa lis
 | `matplotlib` | figures du rapport (analyse exploratoire, rejeu) | figures statiques, hors du service |
 | `pypandoc_binary` | assemblage du rapport PDF (`docs/rapport/build_pdf.py`) | outil de documentation, hors service |
 | `pytest`, `pytest-cov`, `ruff`, `mypy` | tests, couverture, style, typage | outils de développement, non livrés dans le service |
+| Leaflet 1.9 (JavaScript, chargé par CDN) | carte de l'application web | bibliothèque de cartographie libre (BSD), aucune bibliothèque Python ne s'exécute dans un navigateur |
+| Tuiles OpenStreetMap | fond de carte | données libres (ODbL), attribution affichée sur la carte |
+| Polices Google Fonts (Inter, Bricolage Grotesque) | typographie de l'application web | licence libre (OFL), affichage seulement |
+| `anthropic`, client HTTP d'Ollama | fournisseurs de l'agent | « SDK du fournisseur LLM » autorisé ; Ollama est appelé par la bibliothèque standard (`urllib`) |

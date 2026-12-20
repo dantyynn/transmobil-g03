@@ -60,6 +60,11 @@ sur septembre sans sa cible : couverture 0,897, largeur 28,2 min, en 4 secondes.
 | `POST /feedback` | durée réelle → mise à jour de l'ACI | `report_feedback` |
 | `GET /coverage` | couverture observée, glissante, par segment, alertes | |
 | `POST /chat` | dialogue avec l'agent (B) | |
+| `GET /network` | arrêts (coordonnées) et lignes (mode, longueur, séquence) | |
+| `POST /journeys` | trajets directs et avec une correspondance (bonus, section 4.8) | |
+| `POST /profile` | borne haute du meilleur trajet direct de 5 h à 22 h, toutes les 30 min | |
+| `GET /aci_history` | $\alpha_t$ et couverture par jour | |
+| `GET /app` | application web (fichiers statiques), `/` y redirige | |
 
 **Validation.** Toutes les entrées passent par des schémas Pydantic : identifiants d'arrêt et de
 ligne par expression régulière, niveau de confiance entre 0,50 et 0,99, météo et événement par
@@ -95,7 +100,9 @@ classe `ApiBackend` (A) l'implémente en appelant ces routes. L'agent n'a donc a
 qui ne vienne de l'API ; une erreur HTTP lui est renvoyée comme erreur d'outil, pour qu'il se
 corrige ou interroge l'usager. Pour `latest_departure`, l'arrêt de départ est un argument
 facultatif (ajouté pendant l'évaluation de l'agent) ; s'il manque, le pont prend le dernier arrêt de
-départ de la conversation, ou demande à l'usager.
+départ de la conversation, sinon l'agent le reprend dans la question (section 8.6). Les durées
+transmises à l'agent sont arrondies à la minute, **borne basse vers le bas et borne haute vers le
+haut** : l'intervalle annoncé contient l'intervalle calculé, la garantie est conservée.
 
 **Performances** (CPU portable, 200 requêtes) : `/predict` p50 11 ms, **p95 32 ms** (cible
 < 200 ms) ; `/explain` p95 23 ms (cible < 300 ms).
@@ -158,6 +165,24 @@ Streamlit (`dashboard/app.py`), qui n'appelle que l'API :
 
 Les couleurs des séries suivent une palette catégorielle validée (contraste, séparation pour les
 daltoniens) ; chaque courbe porte une étiquette directe et une vue tableau est disponible.
+
+**Application web (au-delà du cahier des charges).** Le tableau Streamlit répond à EF4.3 ; pour
+l'usager, l'API sert aussi une application web (`web/`, HTML, CSS et JavaScript sans framework),
+à l'adresse `/app` du même service, sans compte ni identifiant. Elle n'utilise que les routes de
+l'API et ne stocke rien hors de la base :
+
+- **Itinéraire** : choix des arrêts avec suggestions, « partir à » ou « arriver avant », fiabilité
+  80, 90 ou 95 %, conditions ; cartes des trajets classés par borne haute, frise de l'arrivée
+  (au plus tôt, probable, au plus tard), étapes, cinq facteurs SHAP, courbe « à quelle heure
+  partir ? » (`/profile`) et envoi de la durée réelle ; trajets avec correspondance (bonus) ;
+- **Assistant** : dialogue avec l'agent, outils appelés et `prediction_id` cités sous chaque réponse ;
+- **Réseau** : carte des 15 lignes et des 120 arrêts, correspondances par arrêt ;
+- **Supervision** : fenêtres de 1 à 30 jours, couverture par mode, pointe ou météo, alerte sous
+  85 %, carte de chaleur des 18 segments, évolution de $\alpha_t$ (`/aci_history`) ;
+- **Comment ça marche** : explication de l'intervalle, de la CQR, de Bonferroni et de l'ACI.
+
+La carte utilise Leaflet et les tuiles OpenStreetMap (justification en 11.3). Thèmes sombre et
+clair, écran d'ouverture, mise en page adaptée au mobile.
 
 ## 6.7 Rejeu et Docker
 
