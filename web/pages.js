@@ -6,16 +6,19 @@
   const C = JSON.parse(sessionStorage.getItem("tm-chat") || '{"sid":null,"msgs":[]}');
   const save = () => sessionStorage.setItem("tm-chat", JSON.stringify(C));
   const TOOL = {
-    resolve_stop: "Identifier l'arrêt", predict_duration: "Prédire la durée", compare_routes: "Comparer les lignes",
+    resolve_stop: "Identifier l'arrêt", predict_trip: "Prédire la durée", compare_routes: "Comparer les lignes",
     latest_departure: "Calculer le départ au plus tard", get_conditions: "Lire les conditions",
     explain_prediction: "Expliquer la prédiction", report_feedback: "Enregistrer la durée réelle",
   };
+  // Formulations testées avec le modèle local (qwen2.5:3b) le 21/12 : elles choisissent le bon outil.
   const SUGS = [
-    "Combien de temps de Gare Petersen à Keur Massar demain à 7h30 ?",
-    "Quelle ligne prendre de Keur Massar à Diamniadio demain à 17h ?",
-    "Je dois être à Keur Massar demain à 9h en partant de Gare Petersen : je pars quand ?",
-    "Quelles sont les conditions de circulation demain à 8h ?",
+    "Prédis la durée du trajet Gare Petersen -> Keur Massar, départ demain 7h30.",
+    "En partant de Gare Petersen, je veux arriver à Keur Massar demain avant 8h avec un risque de retard de 10 %. Quelle est mon heure de départ maximale ?",
+    "Compare les itinéraires entre Gare Petersen et Keur Massar demain à 7h30 : quelle ligne choisir ?",
+    "Quel temps fera-t-il à Paris demain ?",
   ];
+  // Proposée sous la dernière réponse qui contient une prédiction (même conversation).
+  const EXPLAIN = "Explique cette prédiction : quels sont les facteurs principaux ?";
   const fmt = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
 
   function msgHtml(m) {
@@ -31,12 +34,16 @@
   function paint() {
     const box = $("#msgs");
     if (!box) return;
+    const last = C.msgs[C.msgs.length - 1];
+    const followUp = !C.busy && last && last.role === "bot" && last.sources && last.sources.length
+      ? `<div class="sugs" style="margin:4px 0 0 46px"><button type="button" data-x="explain">${esc(EXPLAIN)}</button></div>` : "";
     box.innerHTML = C.msgs.length
-      ? C.msgs.map(msgHtml).join("")
+      ? C.msgs.map(msgHtml).join("") + followUp
       : `<div class="welcome"><div class="brand-mark" style="margin:0 auto 18px;width:56px;height:56px">${BUS_SVG}</div>
           <h2>Bonjour 👋</h2><p>Posez votre question en français. Je calcule les durées avec le service TransMobil et je cite chaque prédiction.</p>
           <div class="sugs">${SUGS.map((s, i) => `<button type="button" data-s="${i}">${esc(s)}</button>`).join("")}</div></div>`;
     $$("[data-s]", box).forEach((b) => b.addEventListener("click", () => send(SUGS[+b.dataset.s])));
+    $$("[data-x=explain]", box).forEach((b) => b.addEventListener("click", () => send(EXPLAIN)));
     box.scrollTop = box.scrollHeight;
   }
 
@@ -72,7 +79,7 @@
           <button class="btn btn-ghost" id="reset" type="button">Nouvelle conversation</button></div>
         <div class="chat-wrap">
           <section class="chat"><div class="msgs" id="msgs"></div>
-            <form class="composer" id="composer"><input class="input" id="q" placeholder="Ex. : je pars de Ngor à 8h, j'arrive à Plateau quand ?" autocomplete="off" aria-label="Votre question">
+            <form class="composer" id="composer"><input class="input" id="q" placeholder="Ex. : Prédis la durée du trajet Gare Petersen -> Keur Massar, départ demain 7h30." autocomplete="off" aria-label="Votre question">
             <button class="btn btn-primary" type="submit"><svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2-7z"/></svg>Envoyer</button></form></section>
           <aside class="card side"><h3>Ce que je sais faire</h3><ul class="caps">
             <li><span class="ic">⏱️</span><div><b>Durée d'un trajet</b>avec une fourchette fiable</div></li>
